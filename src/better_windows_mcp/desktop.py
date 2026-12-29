@@ -1,6 +1,7 @@
 """Read-only Win32 checks. Input always goes through the Windows MCP server."""
 
 import ctypes as ct
+import os
 from ctypes import wintypes as wt
 from dataclasses import dataclass
 
@@ -87,7 +88,25 @@ def pixel_to_screen(point, region, size):
     return l + x * (r - l) // w, t + y * (b - t) // h
 
 
-def check_hit(window, point, input_pid, *, require_edit=False):
+def _owns_surface(window, child):
+    pid = win32process.GetWindowThreadProcessId(child)[1]
+    if pid == window.pid:
+        return True
+    try:
+        surface = psutil.Process(pid)
+        owner = psutil.Process(window.pid)
+        return (
+            surface.ppid() == window.pid
+            and owner.create_time() == window.created
+            and surface.create_time() >= window.created
+            and os.path.samefile(surface.exe(), owner.exe())
+            and "--type=gpu-process" in surface.cmdline()
+        )
+    except psutil.Error, OSError:
+        return False
+
+
+def check_hit(window, point, input_pid, *, require_edit=False, verified_tab=False):
     physical_pixels()
     if foreground(window.pid, window.hwnd) != window:
         raise Blocked("前台、焦点、标题或位置已变化，重新观察。")
@@ -106,7 +125,18 @@ def check_hit(window, point, input_pid, *, require_edit=False):
     # WindowFromPoint skips disabled controls and may report their parent.
     child = gui.ChildWindowFromPointEx(window.hwnd, gui.ScreenToClient(window.hwnd, (x, y)), 1)
     if child and not gui.IsWindowEnabled(child):
-        raise Blocked("落点对应的子控件处于禁用状态。")
+        # Edge can place a disabled, transparent D3D surface over enabled
+        # accessible tabs. Only accept it after a matching UIA hit test.
+        if not (
+            verified_tab
+            and not require_edit
+            and hit == window.hwnd
+            and gui.GetClassName(hit) == "Chrome_WidgetWin_1"
+            and gui.GetClassName(child) == "Intermediate D3D Window"
+            and gui.GetWindowLong(child, -20) & 0x20
+            and _owns_surface(window, child)
+        ):
+            raise Blocked("落点对应的子控件处于禁用状态。")
     if require_edit:
         cls = gui.GetClassName(hit).lower()
         if hit != window.focus or not (

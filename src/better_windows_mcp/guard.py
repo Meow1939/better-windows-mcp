@@ -14,6 +14,7 @@ from .client import Bridge, Snapshot, scoped_tree
 from .desktop import Window, check_hit, foreground, pixel_to_screen
 from .native import form_state, supports
 from .session import Blocked
+from .targets import confirmed, public_targets, read_scope, select, tab_hit
 
 Action = Literal["click", "scroll_down", "scroll_up", "type", "clear"]
 REF = re.compile(r"^[ │├└─]*\[#(\d+)\][ ]+\((-?\d+),[ ]*(-?\d+)\)", re.MULTILINE)
@@ -47,9 +48,15 @@ class Observation:
     window: Window
     snapshot: Snapshot
     native: dict | None = None
+    scope: str = "window"
+    target: object = None
 
     def public(self):
         return {
+            "scope": self.scope,
+            "untrusted_targets": public_targets(self.scope, self.target)
+            if self.scope != "window"
+            else [],
             "revision": self.revision,
             "title": self.window.title,
             "region": self.window.region,
@@ -150,11 +157,59 @@ class Guard:
         stable = start_state if start_state and start_state == form_state(w) else None
         return Observation(secrets.token_hex(8), time.monotonic(), w, snap, stable)
 
-    async def observe(self, vision=False):
+    async def _focused(self, scope):
+        w = foreground(self.pid)
+        identity = (w.hwnd, w.created)
+        if self.pinned and self.pinned != identity:
+            raise Blocked("窗口已更换。")
+        state = await read_scope(self.bridge, w, scope)
+        if w != foreground(self.pid, w.hwnd):
+            raise Blocked("目标窗口在读取时变化。")
+        self.pinned = identity
+        snap = Snapshot("", None, None, complete=False, reader=scope)
+        return Observation(
+            secrets.token_hex(8), time.monotonic(), w, snap, scope=scope, target=state
+        )
+
+    async def observe(self, vision=False, scope="window"):
         async with self.lock:
             self.last = None
-            self.last = await self._read(vision)
+            if scope != "window" and vision:
+                raise Blocked("局部模式不提供图像。")
+            self.last = (
+                await self._read(vision) if scope == "window" else await self._focused(scope)
+            )
             return self.last
+
+    async def _focused_action(self, before, ref, action):
+        scope = before.scope
+        point = select(scope, before.target, ref, action)
+        current = await self._focused(scope)
+        if before.window != current.window or before.target != current.target:
+            raise Blocked("目标状态、坐标或窗口发生变化，禁止使用旧观察。")
+        tool, args = plan(action, point, "")
+        if scope == "tabs":
+            await tab_hit(self.bridge, current.window, current.target[ref])
+        check_hit(current.window, point, self.bridge.session.pid, verified_tab=scope == "tabs")
+        try:
+            await self.bridge.call(tool, **args)
+            await asyncio.sleep(0.15)
+            after = await self._focused(scope)
+        except Exception:
+            raise Blocked("动作结果未知，请重新观察，切勿重放。") from None
+        ok = confirmed(scope, before.target, after.target, ref, action)
+        if ok:
+            self.last = after
+        return {
+            "tool": tool,
+            "call_returned": True,
+            "preflight": scope,
+            "reader_after": scope,
+            "ui_expectation": "matched" if ok else "unconfirmed",
+            "revision_after": after.revision if ok else None,
+            "business_completed": None,
+            "untrusted_targets_after": public_targets(scope, after.target),
+        }
 
     async def act(
         self,
@@ -172,6 +227,10 @@ class Guard:
             before, self.last = self.last, None
             if not before or before.revision != revision or time.monotonic() - before.at > MAX_AGE:
                 raise Blocked("观察已过期或已被使用，请重新观察。")
+            if before.scope != "window":
+                if pixel is not None or any((text, appears, disappears, after_vision)):
+                    raise Blocked("局部范围只支持对应动作和编号。")
+                return await self._focused_action(before, ref, action)
             point = before.resolve(ref, pixel)
             tool, args = plan(action, point, text)
             if appears and disappears:

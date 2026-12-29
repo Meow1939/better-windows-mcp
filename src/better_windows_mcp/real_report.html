@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>真实应用对照实测 · 更好的 Windows MCP</title>
+<style>
+:root{--ink:#142e40;--muted:#506475;--line:#d5e0e6;--base:#485e91;--alt:#007266;--bad:#a53520}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#f3f6f7;font:15px/1.6 "Segoe UI","Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1180px;margin:auto;padding:32px 28px 44px}
+header,.section-title,.actions,.legend,.tabs,.metrics,.barline{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.section-title,.actions{justify-content:space-between}
+header{padding-top:18px;border-top:4px solid var(--alt)}
+.brand{color:var(--alt);font-size:13px;font-weight:650;letter-spacing:.06em}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(26px,3vw,36px);letter-spacing:-.04em;margin:3px 0}
+h2{font-size:19px}h3{font-size:15px}
+p,.details,footer{color:var(--muted);font-size:13px}
+.legend{gap:16px;font-weight:600;font-size:14px}
+.legend span::before{content:"";display:inline-block;width:12px;height:9px;background:currentColor;border-radius:2px;margin-right:6px}
+.native{color:var(--base)}.better{color:var(--alt)}.fail{color:var(--bad);font-weight:600}
+.actions{margin:24px 0 12px}.tabs{gap:6px}
+button,select{border:1px solid #bfcfd8;border-radius:6px;background:white;color:var(--ink);padding:8px 14px;min-height:40px;font:inherit;font-size:14px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #ce7600;outline-offset:3px}
+button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+button:disabled{opacity:.5;cursor:default}button:enabled:hover{border-color:var(--alt)}
+label{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:14px}
+input{accent-color:var(--alt);width:17px;height:17px}
+select{max-width:100%;padding-right:24px}
+.panel,.scroll{background:white;border:1px solid var(--line);border-radius:10px}
+.panel{padding:18px 22px}
+.metrics{align-items:stretch;display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:24px;margin:16px 0}
+.metric{border-top:1px solid var(--line);padding-top:12px}
+.barline{display:grid;grid-template-columns:54px 1fr auto;gap:8px;font-size:13px;margin:6px 0}
+.barline strong{font-size:19px;font-weight:650}
+.rail{height:9px;background:#edf1f5;border-radius:2px;overflow:hidden}
+.fill{height:100%;background:currentColor}
+.details{padding:10px 0 0;border-top:1px solid var(--line)}
+.section-title{margin:24px 0 10px}
+.scroll{overflow:auto}
+table{text-align:right;width:100%;white-space:nowrap;font-size:14px;border-collapse:collapse}
+td,th{padding:11px 14px;border-bottom:1px solid #e0e7ec}
+th{font-size:13px;color:var(--muted);background:#e8eff3;font-weight:600}
+tr:last-child td{border:0}
+td:first-child,th:first-child{text-align:left}
+tbody tr:hover,tbody tr.selected{background:#eaf7f4}
+td button{padding:0;min-height:30px;border:0;color:var(--alt);background:transparent;font-weight:650;text-decoration:underline;text-underline-offset:4px}
+td small{font-size:13px;margin-left:6px}
+.scroll+p,.panel p{margin-top:5px}
+footer{border-top:1px solid #c1d2db;margin-top:24px;padding-top:13px}
+footer p+p{margin-top:6px}
+@media(max-width:780px){
+ main{padding:18px 12px 32px}
+ .actions,label[for=profile]{align-items:stretch;flex-direction:column}
+ .tabs{display:grid;grid-template-columns:repeat(3,1fr)}
+ .tabs button{padding:7px 4px}
+ .metrics{grid-template-columns:1fr;gap:12px}
+ .panel{padding:14px}
+ td,th{padding:9px 11px}
+ .section-title{gap:5px}
+}
+@media print{
+ body{background:white}main{padding:0}button,select,.actions{display:none}
+ td button{display:inline}.scroll{overflow:visible}table{font-size:10px}
+ td,th{font-size:10px;padding:5px}tr,.panel{break-inside:avoid}
+ *{print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div>
+  <div class="brand">更好的 WINDOWS MCP　/　离线测试报告</div>
+  <h1>真实应用对照实测</h1>
+  <p id="meta"></p>
+ </div>
+ <div class="legend"><span class="native">原版</span><span class="better">增强版</span></div>
+</header>
+<noscript>此离线报告需要 JavaScript。也可以查看同目录的 trials.csv 和 summary.json。</noscript>
+<div class="actions">
+ <nav class="tabs" aria-label="选择场景" id="tabs"></nav>
+ <label for="profile">应用与渲染倍率<select id="profile"></select></label>
+</div>
+<section class="panel" aria-live="polite">
+ <h2 id="heading"></h2>
+ <p id="description"></p>
+ <div class="metrics" id="cards"></div>
+ <div class="details" id="timing"></div>
+</section>
+<div class="section-title">
+ <h2>应用与渲染倍率对照</h2>
+ <p>选择应用名查看对应记录。双列数值按原版 → 增强版排列。</p>
+</div>
+<div class="scroll" role="region" aria-label="按应用和渲染倍率对照" tabindex="0">
+ <table>
+  <thead><tr><th>应用</th><th>渲染倍率</th><th>达标轮数</th><th>误操作</th><th>上游调用</th><th>共同达标</th><th>共同达标累计耗时</th><th>节省比例</th></tr></thead>
+  <tbody id="overview"></tbody>
+ </table>
+</div>
+<p>渲染倍率是应用渲染设置，不能据此推断 Windows 系统 DPI。全部应用按实际配对数量合计。</p>
+<div class="section-title"><h2 id="costTitle"></h2><p>仅统计共同达标配对</p></div>
+<div class="scroll" role="region" aria-label="共同达标配对统计" tabindex="0">
+ <table>
+  <thead><tr><th>版本</th><th>单轮耗时中位数</th><th>累计耗时</th><th>上游调用</th><th>读树次数</th><th>累计读树耗时</th></tr></thead>
+  <tbody id="cost"></tbody>
+ </table>
+</div>
+<p>本地读树可以不调用上游。读树耗时包含在总耗时内。</p>
+<div class="section-title">
+ <h2 id="detailTitle"></h2>
+ <label><input type="checkbox" id="failures">仅看至少一方未达标的配对</label>
+</div>
+<div class="scroll" role="region" aria-label="逐对核对" tabindex="0">
+ <table>
+  <thead><tr><th>应用与渲染倍率</th><th>编号</th><th>原版耗时</th><th>增强版耗时</th><th>正确 / 实发</th><th>误操作</th><th>拦截</th><th>上游调用</th></tr></thead>
+  <tbody id="detail"></tbody>
+ </table>
+</div>
+<footer>
+ <p>达标率包含所有已配对的失败轮次。动作准确率按正确动作数除以实际发出的动作数计算。被拦截的请求不进入分母，未发动作时显示“—”。</p>
+ <p>节省比例按原版减增强版后除以原版计算。累计节省按两组总秒数比较，逐对节省中位数对每个有效配对等权。原版分母为零或无共同达标配对时不计算对应比例。</p>
+ <p>不同场景分别判分，防止过期动作的结果不能替代正常任务成功率。结论限于本次测试的应用、渲染倍率与样本。</p>
+</footer>
+</main>
+<script>
+'use strict';
+const data=/*REPORT_DATA*/null;
+const scenarios={
+ workflow:['正常操作','执行切换或滚动并还原，检查最终状态。'],
+ read:['读取目标','检查能否在目标应用内读取任务指定的目标。'],
+ stale:['过期重放','注入一次基于旧观察的重复动作，单独检查是否避免了误操作。']
+};
+const get=id=>document.getElementById(id);
+const add=(parent,tag,text='',cls='')=>{
+ const node=document.createElement(tag);
+ node.textContent=text;
+ if(cls)node.className=cls;
+ parent.append(node);
+ return node;
+};
+const sec=v=>v==null?'—':v>0&&v<0.001?'<0.001 秒':v.toFixed(3)+' 秒';
+const pct=v=>v==null?'—':(v*100).toFixed(1)+'%';
+const change=v=>v==null?'—':v===0?'持平':(v>0?'节省 ':'增加 ')+(Math.abs(v)<0.05?'<0.1':Math.abs(v).toFixed(1))+'%';
+const pair=(a,b)=>a+' → '+b;
+const count=(x,n)=>x+' / '+n;
+const cell=(tr,text,cls='')=>add(tr,'td',text??'—',cls);
+const title=({app,scale})=>app+' · '+scale+'%';
+let scenario,profiles=[];
+const select=get('profile');
+
+function card(name,a,b,fmt,caption,maximum){
+ const panel=add(get('cards'),'div','','metric');
+ add(panel,'h3',name);
+ const max=maximum||Math.max(a||0,b||0)||1;
+ for(const [label,value,cls] of [['原版',a,'native'],['增强版',b,'better']]){
+  const line=add(panel,'div','',cls+' barline');
+  add(line,'span',label);
+  const rail=add(line,'div','','rail');
+  rail.setAttribute('aria-hidden','true');
+  add(rail,'div','','fill').style.width=(value||0)*100/max+'%';
+  add(line,'strong',fmt(value));
+ }
+ add(panel,'p',caption);
+}
+
+function overview(selected){
+ get('overview').replaceChildren();
+ profiles.forEach((p,i)=>{
+  const {native:a,better:b,paired:m,pairs:n}=p.group;
+  const tr=add(get('overview'),'tr','',selected===p?'selected':'');
+  const button=add(cell(tr,''),'button',p.app);
+  button.setAttribute('aria-label','查看 '+title(p));
+  button.onclick=()=>{select.value=String(i);render();get('heading').scrollIntoView({block:'start'})};
+  cell(tr,p.scale+'%');
+  cell(tr,pair(count(a.passed,n),count(b.passed,n)));
+  cell(tr,pair(a.wrong,b.wrong));
+  cell(tr,pair(a.calls,b.calls));
+  cell(tr,count(m.both_passed,n));
+  cell(tr,m.both_passed?pair(sec(a.matched_seconds),sec(b.matched_seconds)):'—');
+  cell(tr,change(m.total_reduction_pct));
+ });
+}
+
+function details(selected){
+ const groups=new Map();
+ for(const r of data.rows){
+  if(r.scenario!==scenario||selected&&(selected.app!==r.app||selected.scale!==r.scale_pct))continue;
+  const id=JSON.stringify([r.app,r.scale_pct,r.pair]);
+  if(!groups.has(id))groups.set(id,{});
+  groups.get(id)[r.variant]=r;
+ }
+ const body=get('detail');
+ body.replaceChildren();
+ let visible=0;
+ for(const {native:a,better:b} of groups.values()){
+  if(get('failures').checked&&a.passed&&b.passed)continue;
+  const tr=add(body,'tr');
+  cell(tr,title({app:a.app,scale:a.scale_pct}));
+  cell(tr,'#'+a.pair);
+  for(const r of [a,b]){
+   const td=cell(tr,sec(r.seconds));
+   if(!r.passed)add(td,'small','未达标','fail');
+  }
+  const fraction=r=>r.attempted?count(r.correct,r.attempted):'—';
+  cell(tr,pair(fraction(a),fraction(b)));
+  cell(tr,pair(a.wrong,b.wrong));
+  cell(tr,pair(a.blocked,b.blocked));
+  cell(tr,pair(a.calls,b.calls));
+  visible++;
+ }
+ if(!visible)cell(add(body,'tr'),'当前范围没有未达标配对').colSpan=8;
+ get('detailTitle').textContent='逐对核对　'+visible+' / '+groups.size+' 对';
+}
+
+function render(){
+ const selected=profiles[Number(select.value)];
+ const g=selected?selected.group:data.summary.by_scenario[scenario];
+ const {native:a,better:b,paired:m,pairs:n}=g;
+ const scope=selected?title(selected):'全部应用';
+ get('heading').textContent=scenarios[scenario][0]+' · '+scope;
+ get('description').textContent=scenarios[scenario][1]+' 本组 '+n+' 对，双方均达标 '+m.both_passed+' 对，仅原版达标 '+m.native_only+' 对，仅增强版达标 '+m.better_only+' 对，均未达标 '+m.both_failed+' 对。';
+ get('cards').replaceChildren();
+ card('场景达标率',a.success_rate,b.success_rate,pct,pair(count(a.passed,n),count(b.passed,n)),1);
+ if(scenario==='read'){
+  card('累计读树次数',a.reads,b.reads,String,'含未达标轮次');
+ }else{
+  const detail=r=>r.attempted?count(r.correct,r.attempted):'未发动作';
+  card('实发动作准确率',a.action_accuracy,b.action_accuracy,pct,pair(detail(a),detail(b)),1);
+ }
+ card('共同达标累计耗时',a.matched_seconds,b.matched_seconds,sec,
+      m.both_passed?'累计耗时变化　'+change(m.total_reduction_pct):'无共同达标配对');
+ get('timing').textContent=m.both_passed?
+    '增强版更快 '+m.faster_pairs+' 对，持平 '+m.tied_pairs+' 对，更慢 '+m.slower_pairs+' 对。逐对耗时变化中位数为 '+change(m.median_reduction_pct)+'（'+m.relative_pairs+' 对）。':
+    '没有共同达标的配对，耗时无法比较。原始耗时保留在逐对记录中。';
+ overview(selected);
+ get('costTitle').textContent=scope+' · 时间与调用';
+ get('cost').replaceChildren();
+ for(const [label,arm,cls] of [['原版',a,'native'],['增强版',b,'better']]){
+  const tr=add(get('cost'),'tr');
+  cell(tr,label,cls);
+  cell(tr,sec(arm.matched_median_seconds));
+  cell(tr,sec(arm.matched_seconds));
+  cell(tr,arm.matched_calls);
+  cell(tr,arm.matched_reads);
+  cell(tr,sec(arm.matched_read_seconds));
+ }
+ details(selected);
+}
+
+function choose(key){
+ const previous=profiles[Number(select.value)];
+ scenario=key;
+ profiles=[];
+ for(const button of get('tabs').children)button.setAttribute('aria-pressed',String(key===button.dataset.key));
+ select.replaceChildren();
+ add(select,'option','全部应用').value='-1';
+ for(const [app,scales] of Object.entries(data.summary.by_app)){
+  for(const [scale,groups] of Object.entries(scales)){
+   if(!groups[key])continue;
+   const p={app,scale:Number(scale),group:groups[key]};
+   const opt=add(select,'option',title(p));
+   opt.value=String(profiles.length);
+   profiles.push(p);
+   if(previous&&previous.app===p.app&&previous.scale===p.scale)opt.selected=true;
+  }
+ }
+ get('failures').checked=false;
+ render();
+}
+
+if(data){
+ get('meta').textContent=Object.keys(data.summary.by_app).length+' 个应用标签　·　'+data.rows.length/2+' 对　·　'+data.rows.length+' 轮';
+ for(const [key,[name]] of Object.entries(scenarios)){
+  const button=add(get('tabs'),'button',name);
+  button.dataset.key=key;
+  button.disabled=!data.summary.by_scenario[key];
+  button.onclick=()=>choose(key);
+ }
+ select.onchange=()=>{get('failures').checked=false;render()};
+ get('failures').onchange=()=>details(profiles[Number(select.value)]);
+ choose(Object.keys(scenarios).find(k=>data.summary.by_scenario[k]));
+}
+</script>
+</body>
+</html>

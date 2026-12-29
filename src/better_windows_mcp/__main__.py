@@ -75,6 +75,33 @@ async def dispatch(args):
                 resume_from=args.resume_from,
                 standard=args.standard,
             )
+    if args.command == "real-benchmark":
+        from contextlib import AsyncExitStack
+
+        from .real_benchmark import benchmark
+        from .real_report import export
+        from .session import LEGACY, load
+
+        if not MANAGED.exists():
+            raise Blocked("请先启动 0.9.1 托管服务。")
+        profiles = []
+        for name in ("npp", "edge", "code"):
+            exe = getattr(args, name)
+            if exe is not None:
+                for scale in [100] if name == "npp" else args.scales:
+                    profiles.append((name, scale, exe))
+        if not profiles:
+            raise Blocked("请至少指定一个可信应用可执行文件。")
+        async with AsyncExitStack() as stack:
+            bridge = await stack.enter_async_context(connect(load(MANAGED)))
+            setup = bridge
+            if args.external_activation:
+                if not LEGACY.exists():
+                    raise Blocked("未找到指定的外部会话。")
+                setup = await stack.enter_async_context(connect(load(LEGACY)))
+            rows = await benchmark(bridge, setup, profiles, args.output, args.pairs)
+        export(rows, args.output)
+        return {"pairs": len(rows) // 2, "output": str(args.output)}
 
 
 def main():
@@ -98,6 +125,20 @@ def main():
     bench.add_argument("--standard", action="store_true", help="仅允许普通权限实例，单独评测")
     bench.add_argument("--output", type=Path, required=True, help="全新的基准测试结果目录")
     bench.add_argument("--resume-from", type=Path, help="续跑同一计划，保留旧目录中的完整配对")
+    real = sub.add_parser("real-benchmark", help="用独立本地文档测试真实应用，独占交互桌面")
+    real.add_argument("--code", type=Path, help="独立 VS Code ZIP 的 Code.exe")
+    real.add_argument("--edge", type=Path, help="Microsoft Edge 的 msedge.exe")
+    real.add_argument("--npp", type=Path, help="专用 Notepad++ 便携版程序")
+    real.add_argument("--output", type=Path, required=True)
+    real.add_argument(
+        "--scales", type=int, nargs="+", choices=(100, 150, 200), default=[100, 150, 200]
+    )
+    real.add_argument("--pairs", type=int, choices=range(1, 13), default=4)
+    real.add_argument(
+        "--external-activation",
+        action="store_true",
+        help="只用现有外部实例激活测试窗口，计时操作均用托管实例",
+    )
     sub.add_parser("demo", help="真实操作独立练习窗口").add_argument(
         "--output", type=Path, help="全新的截图及报告目录"
     )

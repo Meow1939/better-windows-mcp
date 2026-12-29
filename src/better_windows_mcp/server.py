@@ -2,6 +2,7 @@
 
 import json
 from contextlib import asynccontextmanager
+from typing import Literal
 
 import psutil
 import win32gui
@@ -52,9 +53,16 @@ def create_server(pid: int | None, app: str | None = None) -> FastMCP:
         return {**bridge.info(), "target_pid": guard.pid if guard else pid, "target_app": app}
 
     @server.tool
-    async def observe(vision: bool = False, ocr: bool = False, language: str = "") -> ToolResult:
+    async def observe(
+        vision: bool = False,
+        ocr: bool = False,
+        language: str = "",
+        scope: Literal["window", "tabs", "scintilla"] = "window",
+    ) -> ToolResult:
         """读目标前台窗口。默认只返回控件树。vision=true 附截图，ocr=true 本地识别同一截图。
-        language 可指定已安装的语言如 zh-Hans-CN。OCR 框是图像坐标，文字和像素可能包含遮挡物。"""
+        language 可指定已安装的语言如 zh-Hans-CN。OCR 框是图像坐标，文字和像素可能包含遮挡物。
+        scope=tabs 仅读可访问的标签，scope=scintilla 仅读聚焦的编辑器状态。局部范围只返回
+        untrusted_targets，不提供图像和全文，使用其中的 ref 执行对应动作。"""
         nonlocal guard
         try:
             if guard is None:
@@ -70,7 +78,7 @@ def create_server(pid: int | None, app: str | None = None) -> FastMCP:
                     if psutil.Process(target).name().casefold() != app.casefold():
                         raise Blocked("请先将指定应用置于前台。")
                 guard = Guard(bridge, target)
-            obs = await guard.observe(vision or ocr)
+            obs = await guard.observe(vision or ocr, scope)
             data = obs.public()
             if ocr:
                 from .ocr import recognize
@@ -95,7 +103,8 @@ def create_server(pid: int | None, app: str | None = None) -> FastMCP:
     ) -> dict:
         """单次操作。ref 是 [#N] 中的 N，或用原始返回图片像素 pixel=[x,y]。type 不回车。
         可选 appears 或 disappears 检查控件树中字串的变化。matched 只表示界面断言成立。
-        未核实时停止，不自动重试。若有 revision_after 可据回读继续，否则需重新 observe。"""
+        未核实时停止，不自动重试。若有 revision_after 可据回读继续，否则需重新 observe。
+        tabs 只允许 click，scintilla 只允许 scroll_up/scroll_down，均由实测状态判定。"""
         if not guard:
             raise ToolError("请先 observe。")
         try:
