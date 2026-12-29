@@ -27,6 +27,8 @@ def create_server(pid: int | None, app: str | None = None) -> FastMCP:
         async with connect() as connected:
             bridge = connected
             try:
+                if bridge.reader:
+                    await bridge.reader.prime()
                 yield {}
             finally:
                 if guard:

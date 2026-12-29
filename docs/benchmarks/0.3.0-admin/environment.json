@@ -1,0 +1,39 @@
+{
+  "server_packages": {
+    "windows-mcp": "0.9.1",
+    "fastmcp": "4.2.12",
+    "mcp": "2.4.1"
+  },
+  "server_python": "3.14.11",
+  "input_integrity": 12288,
+  "client_integrity": 8192,
+  "tools": [
+    "Click",
+    "ControlStatus",
+    "DisplayInventory",
+    "Screenshot",
+    "Scroll",
+    "Shortcut",
+    "Snapshot",
+    "Type"
+  ],
+  "checks": {
+    "anonymous": 401,
+    "foreign_origin_anonymous": 403
+  },
+  "pairs": 8,
+  "scenarios": [
+    "workflow",
+    "relocate",
+    "swap",
+    "disabled",
+    "replay"
+  ],
+  "protocol": 3,
+  "dpi": 96,
+  "target_integrity": 8192,
+  "size": [
+    600,
+    448
+  ]
+}

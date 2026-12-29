@@ -1,5 +1,7 @@
 # Windows MCP 0.9.1 管理员模式实测
 
+本文为 0.2.0 的历史数据。新一轮窗口级 UIA 读取和正常任务耗时见 [0.3.0 性能对照](performance.md)。如需复现旧版，请先检出 [0.2.0 对应提交](https://github.com/Meow1939/better-windows-mcp/tree/4d75bfcf9c10f5ecef62eab8ae91b40268054b6c)。
+
 2026-12-29 在同一台 Windows 电脑上比较直接调用 [Windows MCP 0.9.1](https://github.com/CursorTouch/Windows-MCP/releases/tag/v0.9.1) 与启用更好的 Windows MCP 0.2.0 保护层。共 5 个场景，每个场景 6 对，共 60 轮。
 
 **本次收益集中在阻止错误输入。** 正常操作两组全部通过，增强版累计多用 1.1296 秒。出现过期坐标或重复请求时，增强版在输入前停止了 12 次可能改变错误状态的操作。另有 6 次禁用按钮点击也被拦截。

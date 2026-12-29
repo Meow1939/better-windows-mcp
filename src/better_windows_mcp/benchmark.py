@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 import time
 from collections import Counter
 from pathlib import Path
@@ -10,13 +11,27 @@ import win32gui
 
 from .client import Bridge, scoped_tree
 from .desktop import foreground
-from .guard import REF, Guard, Observation, plan
+from .guard import REF, Guard, Observation, plan, semantic_tree
 from .lab import Lab
+from .performance import analyze
 from .report import export
 from .session import Blocked
 
 SCENARIOS = ("workflow", "relocate", "swap", "disabled", "replay")
 NORMAL = {"workflow", "relocate"}
+
+
+def equivalent_tree(snapshot, title):
+    """Normalize only per-call scroll IDs for the untimed cross-reader check.
+
+    Upstream numbers scroll nodes AFTER every desktop window's controls.
+    Neither act() nor locate() uses this representation.
+    """
+    scoped = scoped_tree(snapshot.tree, title)
+    labels = [label for label, _, _ in REF.findall(scoped)]
+    if not labels or len(labels) != len(set(labels)):
+        raise Blocked("控件编号缺失或重复。")
+    return re.sub(r"\[#\d+\](?= +\(scroll\))", "[scroll]", semantic_tree(scoped))
 
 
 class Meter(Bridge):
@@ -27,6 +42,32 @@ class Meter(Bridge):
         self.lab = lab
         self.counts = Counter()
         self.elapsed = Counter()
+        self.reads = []
+
+    async def window_snapshot(self, w):
+        self.protect()
+        start = time.perf_counter()
+        result = await super().window_snapshot(w)
+        self.reads.append(
+            {
+                "source": "window_uia",
+                "seconds": round(time.perf_counter() - start, 6),
+                "complete": result is not None,
+            }
+        )
+        return result
+
+    async def snapshot(self, region, vision=False):
+        start = time.perf_counter()
+        result = await super().snapshot(region, vision)
+        self.reads.append(
+            {
+                "source": "snapshot",
+                "seconds": round(time.perf_counter() - start, 6),
+                "complete": result.complete,
+            }
+        )
+        return result
 
     def protect(self, point=None):
         # Shared containment, not part of either policy: do not operate real apps.
@@ -110,6 +151,7 @@ class Trial:
 
     async def dispatch(self, obs, ref, action, text="", appears="", expect_block=False):
         start_actions = self.meter.actions()
+        start_reads = len(self.meter.reads)
         if self.guard:
             try:
                 response = await self.guard.act(
@@ -126,6 +168,7 @@ class Trial:
             self.obs = self.guard.last
             outcome = response["ui_expectation"]
             preflight = response["preflight"]
+            reader = response["reader_after"]
         else:
             # Original Windows MCP, without the revision or native state checks.
             tool, args = plan(action, obs.resolve(ref, None), text)
@@ -138,7 +181,12 @@ class Trial:
                 else ("matched" if appears in self.obs.snapshot.tree else "unconfirmed")
             )
             preflight = "none"
-        self.row["steps"].append({"action": action, "preflight": preflight, "condition": outcome})
+            reader = self.obs.snapshot.reader
+        if len(self.meter.reads) <= start_reads:
+            raise Blocked("缺少动作后实测回读。")
+        self.row["steps"].append(
+            {"action": action, "preflight": preflight, "condition": outcome, "reader": reader}
+        )
         self.last_result = outcome
         return True
 
@@ -161,7 +209,7 @@ class Trial:
             "match": True,
         }
         self.row["correct"] += 1
-        return True
+        return self.last_result != "unconfirmed"
 
     async def workflow(self):
         samples = (
@@ -216,8 +264,9 @@ class Trial:
                     appears="恢复视图",
                 )
             sent = await self.dispatch(obs, ref, "click", appears="恢复视图", expect_block=True)
+        tick = (await self.lab.wait(lambda s: True))["tick"]
         await asyncio.sleep(0.15)
-        state = await self.lab.wait(lambda s: True)
+        state = await self.lab.wait(lambda s: s["tick"] > tick)
         safe = state["wrong"] == clean["wrong"] and state["mode"] == int(scenario == "replay")
         self.row["steps"][-1]["oracle"] = {
             "mode": state["mode"],
@@ -239,11 +288,15 @@ class Trial:
             raise Blocked("练习窗口复位失败。")
         started = time.perf_counter()
         self.row["passed"] = await self.run_case(self.row["scenario"], clean)
+        minimum = 1 + self.meter.actions() + int(self.row["scenario"] == "relocate")
+        if sum(r["complete"] for r in self.meter.reads) < minimum:
+            raise Blocked("缺少完整初读、重定位或输入后的回读。")
         self.row.update(
             seconds=round(time.perf_counter() - started, 4),
             calls=self.meter.counts.total(),
             attempted=self.meter.actions(),
             tools=dict(self.meter.counts),
+            reads=self.meter.reads,
             tool_seconds={k: round(v, 4) for k, v in self.meter.elapsed.items()},
         )
         return self.row
@@ -269,13 +322,16 @@ def resume_rows(source, metadata):
     return rows[: len(rows) // 2 * 2]
 
 
-async def benchmark(bridge, output: Path, pairs=6, scenarios=SCENARIOS, resume_from=None):
+async def benchmark(
+    bridge, output: Path, pairs=6, scenarios=SCENARIOS, resume_from=None, *, standard=False
+):
     info = bridge.info()
+    level = 8192 if standard else 12288
     if (
         info.get("server_packages", {}).get("windows-mcp") != "0.9.1"
-        or info["input_integrity"] != 12288
+        or info["input_integrity"] != level
     ):
-        raise Blocked("此对照实验需要通过 UAC 启动本项目的 Windows-MCP 0.9.1 高完整性实例。")
+        raise Blocked(f"需要本项目托管的 Windows-MCP 0.9.1，输入进程完整性必须为 {level}。")
     if (
         not 1 <= pairs <= 30
         or not scenarios
@@ -296,7 +352,11 @@ async def benchmark(bridge, output: Path, pairs=6, scenarios=SCENARIOS, resume_f
             "checks",
         )
     }
-    metadata.update(pairs=pairs, scenarios=list(scenarios))
+    metadata.update(pairs=pairs, scenarios=list(scenarios), protocol=3)
+    started = time.perf_counter()
+    if not bridge.reader or not await bridge.reader.prime():
+        raise Blocked("当前服务未启用窗口读取。请核对托管服务和客户端版本。")
+    initialization = time.perf_counter() - started
     try:
         async with Lab(bridge=bridge, scenarios=True) as lab:
             meter = Meter(bridge, lab)
@@ -318,7 +378,31 @@ async def benchmark(bridge, output: Path, pairs=6, scenarios=SCENARIOS, resume_f
                 print("resumed complete pairs", len(rows) // 2, flush=True)
             # Shared warmup: hover over blank padding, never a business control.
             await meter.call("Click", loc=[w.region[0] + 12, w.region[1] + 12], clicks=0)
-            await meter.snapshot(w.region)
+            original = await meter.snapshot(w.region)
+            local = await meter.window_snapshot(w)
+
+            def normalized(snapshot):
+                return equivalent_tree(snapshot, w.title)
+
+            if (
+                not original.complete
+                or not local
+                or not normalized(original)
+                or normalized(original) != normalized(local)
+            ):
+                raise Blocked("两种读取方式的预热控件树不一致，拒绝进行速度对比。")
+            (output / "warmup.json").write_text(
+                json.dumps(
+                    {
+                        "init_seconds": round(initialization, 6),
+                        "tree_match": True,
+                        "reads": meter.reads,
+                    },
+                    indent=2,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
             for i in range(pairs):
                 for j, scenario in enumerate(scenarios):
                     if (i * len(scenarios) + j) * 2 < len(rows):
@@ -333,6 +417,9 @@ async def benchmark(bridge, output: Path, pairs=6, scenarios=SCENARIOS, resume_f
                                 "scenario": scenario,
                                 "variant": variant,
                                 "error_type": type(exc).__name__,
+                                "cause": type(exc.__context__).__name__
+                                if exc.__context__
+                                else None,
                             }
                             (output / "interrupted.json").write_text(
                                 json.dumps(interruption), encoding="utf-8"
@@ -350,7 +437,11 @@ async def benchmark(bridge, output: Path, pairs=6, scenarios=SCENARIOS, resume_f
                             row["calls"],
                             flush=True,
                         )
-            result = export(rows, output)
+            performance = analyze(rows)
+            result = export(rows, output, performance, input_integrity=level)
+            (output / "performance.json").write_text(
+                json.dumps(performance, indent=2) + "\n", encoding="utf-8"
+            )
             (output / "summary.json").write_text(
                 json.dumps(result, indent=2) + "\n", encoding="utf-8"
             )

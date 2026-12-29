@@ -13,6 +13,7 @@ import jsonschema
 from PIL import Image
 
 from .session import MANAGED, Blocked, Session, discover, integrity, read_metadata
+from .window_reader import WindowReader, available
 
 REQUIRED = {"Snapshot", "Screenshot", "Click", "Type", "Scroll", "ControlStatus"}
 
@@ -50,6 +51,7 @@ class Snapshot:
     image: bytes | None
     size: tuple[int, int] | None
     complete: bool = True
+    reader: str = "snapshot"
 
 
 def decode_tree(text):
@@ -89,6 +91,15 @@ class Bridge:
         self.schemas = {tool.name: tool.input_schema for tool in tools}
         self.validators = {}
         self.checks = checks
+        self.reader = WindowReader() if available(session, self.schemas) else None
+
+    async def window_snapshot(self, w):
+        """Same pinned Windows MCP renderer and label format, scoped by HWND."""
+        self.session.verify()
+        tree = await self.reader.capture(w)
+        if not tree or not scoped_tree(tree, w.title).strip():
+            return None
+        return Snapshot(tree, None, None, reader="window_uia")
 
     async def call(self, name: str, **args):
         if name not in self.validators:
@@ -151,6 +162,7 @@ class Bridge:
             "listener_pid": self.session.pid,
             "input_integrity": integrity(self.session.pid),
             "client_integrity": integrity(os.getpid()),
+            "window_reader_enabled": self.reader is not None and not self.reader.disabled,
             "checks": self.checks,
             "tools": sorted(self.schemas),
             "missing": sorted(REQUIRED - self.schemas.keys()),

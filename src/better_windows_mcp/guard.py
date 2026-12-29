@@ -29,6 +29,14 @@ def semantic_tree(tree):
             return match.group(0).split("(")[0] + "(scroll)"
         return match.group(0)
 
+    # A scoped window may have siblings in a full-desktop Snapshot, never
+    # in a single-HWND tree. Normalize just that outer connector.
+    if tree.startswith(("    ├── window ", "    └── window ")):
+        tree = "\n".join(line.removeprefix("    ") for line in tree.split("\n"))
+    if tree.startswith("├── window "):
+        lines = tree.split("\n")
+        lines[0] = "└" + lines[0][1:]
+        tree = "\n".join(" " + s[1:] if s.startswith("│   ") else s for s in lines)
     return REF.sub(stable, tree)
 
 
@@ -48,6 +56,7 @@ class Observation:
             "dpi": self.window.dpi,
             "integrity": self.window.level,
             "image_size": self.snapshot.size,
+            "reader": self.snapshot.reader,
             "untrusted_ui_tree": self.snapshot.tree[:24000],
             "truncated": len(self.snapshot.tree) > 24000 or not self.snapshot.complete,
         }
@@ -109,13 +118,31 @@ class Guard:
         self.pinned = None
         self.fast_native = fast_native
 
-    async def _read(self, vision: bool):
+    async def _read(self, vision: bool, *, settling=False):
         w = foreground(self.pid)
         identity = (w.hwnd, w.created)
         if self.pinned and self.pinned != identity:
             raise Blocked("目标窗口已更换，请检查弹窗。切换目标需要重启桥接。")
         start_state = form_state(w) if self.fast_native else None
-        snap = await self.bridge.snapshot(w.region, vision)
+        snap = None
+        if not vision and getattr(self.bridge, "reader", None):
+            snap = await self.bridge.window_snapshot(w)
+            if snap and start_state:
+                end_state = form_state(w)
+                if end_state != start_state:
+                    # A delayed label update can straddle a post-action read.
+                    # Discard the entire tree. Never retry input, preflight,
+                    # focus changes, timeouts, or an unreadable native state.
+                    if not settling or not end_state or w != foreground(self.pid, w.hwnd):
+                        raise Blocked("读取期间原生控件已改变，请重新观察。")
+                    start_state = end_state
+                    snap = await self.bridge.window_snapshot(w)
+                    if not snap or form_state(w) != start_state:
+                        raise Blocked("回读期间界面持续变化，请核对状态。")
+        if snap is None:
+            if w != foreground(self.pid, w.hwnd):
+                raise Blocked("回退读取前窗口已改变，请重新观察。")
+            snap = await self.bridge.snapshot(w.region, vision)
         snap.tree = scoped_tree(snap.tree, w.title)
         if w != foreground(self.pid, w.hwnd):
             raise Blocked("读取期间目标窗口发生改变，请重新观察。")
@@ -180,7 +207,7 @@ class Guard:
                 deadline = time.monotonic() + 2
                 while True:
                     await asyncio.sleep(0.05 if fast else 0.18)
-                    after = await self._read(after_vision)
+                    after = await self._read(after_vision, settling=True)
                     if (
                         not check
                         or expected(after.snapshot.tree, appears, disappears)
@@ -215,6 +242,7 @@ class Guard:
             return {
                 "tool": tool,
                 "preflight": "native" if fast else "uia",
+                "reader_after": after.snapshot.reader,
                 "call_returned": True,
                 "ui_expectation": verdict,
                 "revision_after": self.last.revision if self.last else None,

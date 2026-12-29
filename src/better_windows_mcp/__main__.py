@@ -66,9 +66,15 @@ async def dispatch(args):
         from .session import load
 
         if not MANAGED.exists():
-            raise Blocked("请先执行 start --admin --managed-only。")
+            raise Blocked("请先启动与 benchmark 权限选项匹配的托管服务。")
         async with connect(load(MANAGED)) as bridge:
-            return await benchmark(bridge, args.output, args.pairs, resume_from=args.resume_from)
+            return await benchmark(
+                bridge,
+                args.output,
+                args.pairs,
+                resume_from=args.resume_from,
+                standard=args.standard,
+            )
 
 
 def main():
@@ -89,6 +95,7 @@ def main():
     sub.add_parser("stop", help="仅停止本项目托管的实例")
     bench = sub.add_parser("benchmark", help="在真实练习窗口交替对照原版与增强策略")
     bench.add_argument("--pairs", type=int, default=6, choices=range(1, 31))
+    bench.add_argument("--standard", action="store_true", help="仅允许普通权限实例，单独评测")
     bench.add_argument("--output", type=Path, required=True, help="全新的基准测试结果目录")
     bench.add_argument("--resume-from", type=Path, help="续跑同一计划，保留旧目录中的完整配对")
     sub.add_parser("demo", help="真实操作独立练习窗口").add_argument(

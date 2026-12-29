@@ -6,6 +6,12 @@
 
 ## 先选适合任务的工具
 
+### 0.3.0 的窗口级读取
+
+测到整桌面 Snapshot 占据近一半正常任务耗时后，0.3.0 复用上游的 [UIA 专用线程](https://github.com/CursorTouch/Windows-MCP/blob/v0.9.1/src/windows_mcp/infrastructure/thread_affinity.py) 和 [Tree.get_state](https://github.com/CursorTouch/Windows-MCP/blob/v0.9.1/src/windows_mcp/tree/service.py)，将遍历限定在已验证的目标窗口。每次读取都创建新的树，跨线程只返回普通文本。COM 对象留在原线程，参考微软的 [UI Automation 线程说明](https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-threading)。
+
+上游的控件属性批量读取可以减少进程间往返，详见 [UI Automation 缓存机制](https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-cachingforclients)。本项目没有把旧控件树当作新证据，也没有依赖 UIA 事件一定会到达。点击、滚动和键盘输入仍经过 MCP，核验规则和测量范围见[性能报告](performance.md)。
+
 | 任务 | 可用项目 | 关键取舍 |
 | --- | --- | --- |
 | 从桌面应用跨到原生弹窗 | [CursorTouch/Windows-MCP 0.9.1](https://pypi.org/project/windows-mcp/0.9.1/) | 复用控件树、截图和输入工具。另行约束目标窗口、允许的动作和完成条件 |

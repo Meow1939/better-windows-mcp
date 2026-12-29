@@ -171,6 +171,7 @@ function Get-PracticeCenter($Control) {
 }
 
 $script:published = ''
+$script:tick = 0
 $temporary = "$StateFile.$PID.tmp"
 $timer = [Windows.Forms.Timer]::new()
 $timer.Interval = 100
@@ -191,6 +192,8 @@ $timer.Add_Tick({
         region = @($rect.Left, $rect.Top, $rect.Right, $rect.Bottom)
     }
     if ($ControlFile) {
+        $script:tick++
+        $state['tick'] = $script:tick
         $state['scenario'] = $script:scenario
         $state['wrong'] = $script:wrong
     }

@@ -73,6 +73,50 @@ class BenchmarkTests(unittest.TestCase):
         with self.assertRaises(session.Blocked):
             benchmark.locate(obs, "button")
 
+    def test_comparison_allows_only_outer_branch_and_scroll_number_and_jitter(self):
+        def normalized(tree):
+            return benchmark.equivalent_tree(SimpleNamespace(tree=tree), "练习")
+
+        full = (
+            'desktop\n├── window "练习"\n'
+            '│   ├── [#2] (40,50) 按钮 "切换"\n'
+            '│   └── [#42] (56,78) 列表 "清单"  [v:0.0%]\n'
+            '└── window "其他"'
+        )
+        local = (
+            'desktop\n    └── window "练习"\n'
+            '        ├── [#2] (40,50) 按钮 "切换"\n'
+            '        └── [#3] (32,97) 列表 "清单"  [v:0.0%]'
+        )
+        self.assertEqual(normalized(full), normalized(local))
+        for old, new in [
+            ("0.0%", "30.0%"),
+            ("清单", "清空"),
+            ("切换", "关闭"),
+            ("(40,50)", "(41,50)"),
+            ("#2", "#7"),
+        ]:
+            self.assertNotEqual(normalized(full), normalized(local.replace(old, new)))
+        with self.assertRaises(session.Blocked):
+            normalized(local.replace("#3", "#2"))
+
+    def test_reports_do_not_confuse_standard_and_elevated_runs(self):
+        rows = [row("native"), row("better")]
+        for level, label in [(8192, "普通权限"), (12288, "管理员模式"), (None, "权限未标注")]:
+            report.export(rows, self.dir, input_integrity=level)
+            header = (self.dir / "report.html").read_text(encoding="utf-8").split("</header>")[0]
+            self.assertIn(label, header)
+
+    def test_standard_suite_rejects_high_integrity(self):
+        import asyncio
+
+        bridge = SimpleNamespace(
+            info=lambda: {"server_packages": {"windows-mcp": "0.9.1"}, "input_integrity": 12288}
+        )
+        with self.assertRaises(session.Blocked):
+            asyncio.run(benchmark.benchmark(bridge, self.dir / "never", standard=True))
+        self.assertFalse((self.dir / "never").exists())
+
     def test_native_only_discovery_does_not_fall_back_to_external(self):
         with (
             patch.object(session, "MANAGED", self.dir / "missing"),

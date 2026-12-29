@@ -2,7 +2,7 @@
 
 **让智能体在操作 Windows 桌面之后，能说明界面到底发生了什么。**
 
-[快速开始](#快速开始) · [接入智能体](#接入智能体) · [中文任务提示词](docs/task-template.md) · [管理员对照实测](docs/benchmark.md) · [技术研究](docs/research.md) · [安全边界](SECURITY.md)
+[快速开始](#快速开始) · [接入智能体](#接入智能体) · [中文任务提示词](docs/task-template.md) · [管理员对照实测](docs/performance.md) · [技术研究](docs/research.md) · [安全边界](SECURITY.md)
 
 本项目在 [CursorTouch/Windows-MCP](https://github.com/CursorTouch/Windows-MCP) 上增加一个面向单个前台窗口的 MCP 服务。适合 Windows 客户端的可恢复操作、表单检查和回归测试。支持 Windows 10/11 x64、CPython 3.14，仍处于实验阶段。
 
@@ -12,9 +12,22 @@
 |:---:|:---:|:---:|
 | ![空白搜索框和第 1 行](docs/benchmarks/windows-mcp-0.9.1/demo/01-before.png) | ![输入检查2048，首行变为第 4 行](docs/benchmarks/windows-mcp-0.9.1/demo/02-typed-scrolled.png) | ![恢复视图、空框和第 1 行](docs/benchmarks/windows-mcp-0.9.1/demo/03-restored.png) |
 
-截图取自 Windows MCP 0.9.1 管理员实例。测试读取了随机标题，并用独立的 WinForms 练习窗口核对视图、焦点、文本和首行索引。[查看逐步记录](docs/benchmarks/windows-mcp-0.9.1/demo/report.json)。
+截图取自 0.2.0 的 Windows MCP 0.9.1 管理员演示。测试读取了随机标题，并用独立的 WinForms 练习窗口核对视图、焦点、文本和首行索引。[查看逐步记录](docs/benchmarks/windows-mcp-0.9.1/demo/report.json)。
 
-**0.2.0 实测**　同一台电脑、同一个 0.9.1 管理员服务，共 30 对、60 轮。直接调用和启用保护层的正常任务都通过了 12/12，保护层累计多用 1.46% 的时间。注入旧坐标、禁用按钮和重复请求后，安全通过从 6/18 提高到 18/18，误操作从 12 次降到 0 次。故障占测试的 60%，无法据此推算实际业务提速。[查看判分方法、逐轮数据与离线报告](docs/benchmark.md)。
+## 0.3.0 实机结果
+
+**同一台电脑、同一 0.9.1 管理员服务，正常任务 16 对全部更快，累计耗时减少 32.84%。** 两边各完成 88 次读树、64 次真实输入。增强版把读取范围限定在前台目标窗口，每次动作后仍然读取新状态。
+
+| WinForms 练习窗口 | 直接调用原版 | 启用保护层 |
+|---|---:|---:|
+| 正常任务完成 | 16/16 | 16/16 |
+| 正常任务动作正确 | 64/64 | 64/64 |
+| 正常任务总时间 | 106.75 秒 | 71.69 秒 |
+| 其中读树时间 | 53.41 秒 | 17.77 秒 |
+| 故障场景安全通过 | 8/24 | 24/24 |
+| 误操作 | 16 次 | 0 次 |
+
+共 40 对、80 轮。故障场景由测试端注入旧坐标、禁用控件和重复点击。正常耗时不含故障轮次、预热或模型推理。样本来自同一程序，无法推断其他软件的实际提速。[查看判分规则、逐轮数据与离线报告](docs/performance.md)。
 
 ## 快速开始
 
@@ -84,6 +97,14 @@ MCP 客户端也可以使用内置提示 `verified_task(goal, success, allowed)`
 
 ## 启停与诊断
 
+### 0.3.0 的窗口读取
+
+新建托管实例默认启用窗口级读取。客户端在 Windows MCP 自带的 UIA 工作线程上调用同一版本的控件树实现，限定到已授权的前台窗口。每次都重新遍历。输入使用真实 MCP 工具，操作前检查一次性凭证、焦点、控件状态和物理落点，操作后重新读取。
+
+`doctor` 的 `window_reader_enabled` 表示满足启用条件。查看 `observe.reader` 和 `act.reader_after` 可确认实际通道，`window_uia` 表示本地窗口读取，`snapshot` 表示上游工具。截图、OCR、权限不足和外部服务沿用上游通道。可在启动客户端前设置 `$env:BETTER_WINDOWS_MCP_READER = 'snapshot'`，强制通过服务读取。详见[权限和隐私](SECURITY.md)。
+
+### 管理服务
+
 ```powershell
 .\.venv\Scripts\better-windows-mcp.exe doctor --schemas
 .\.venv\Scripts\better-windows-mcp.exe stop
@@ -100,13 +121,15 @@ MCP 客户端也可以使用内置提示 `verified_task(goal, success, allowed)`
 ```powershell
 .\.venv\Scripts\better-windows-mcp.exe start --admin --managed-only
 .\.venv\Scripts\better-windows-mcp.exe doctor
-.\.venv\Scripts\better-windows-mcp.exe benchmark --pairs 6 --output .\reports\run-01
+.\.venv\Scripts\better-windows-mcp.exe benchmark --pairs 8 --output .\reports\run-01
 .\.venv\Scripts\better-windows-mcp.exe stop
 ```
 
-检查 `server_packages` 中的上游版本和 `input_integrity`，不要用客户端的 `local_packages` 替代。基准命令要求服务器版本为 0.9.1，监听进程完整性为 12288。每个场景重复 6 对，共 60 轮。测试期间鼠标会移动，输入仅在练习窗口中进行。按 Ctrl + Shift + Alt + Backspace 可接管桌面。
+检查 `server_packages` 中的上游版本和 `input_integrity`，不要用客户端的 `local_packages` 替代。上述测试要求服务器版本为 0.9.1，监听进程完整性为 12288。每个场景重复 8 对，共 80 轮。测试期间鼠标会移动，输入仅在练习窗口中进行。按 Ctrl + Shift + Alt + Backspace 可接管桌面。
 
-结果目录含离线交互报告 `report.html`、逐轮 `trials.csv`、步骤明细 `trials.jsonl`、`environment.json` 和 `summary.json`。中断后可用相同测试参数和新的输出目录，追加 `--resume-from .\reports\run-01` 导入已完成的配对。详情见[判分规则与数据](docs/benchmark.md)。
+若要单独测普通权限，请使用 `start --managed-only` 和 `benchmark --standard --pairs 8 --output .\reports\standard-01`。此模式要求完整性为 8192，报告会标明权限等级。两套测试均要求启用窗口读取器。
+
+结果目录含离线交互报告 `report.html`、逐轮 `trials.csv`、步骤明细 `trials.jsonl`、`environment.json`、`warmup.json`、`performance.json` 和 `summary.json`。中断后可用相同测试参数和新的输出目录，追加 `--resume-from .\reports\run-01` 导入已完成的配对。详情见[判分规则与数据](docs/performance.md)。
 
 ## 验证与贡献
 
@@ -117,6 +140,6 @@ uv run --no-sync ruff format --check src tests
 uv build --wheel
 ```
 
-[0.2.0 实测](docs/benchmark.md)与[0.1.0 历史验证](docs/validation.md)分别说明了真实操作、模拟故障和未覆盖环境。[Windows CI 模板](examples/windows.yml)可用于基础和 OCR 两种依赖组合。提交问题时请给出可复现的最小步骤、版本和脱敏结果，删去凭据、账号、业务原文与桌面截图中的无关内容。
+[0.3.0 读树与速度对照](docs/performance.md)、[0.2.0 对照](docs/benchmark.md)和[0.1.0 早期验证](docs/validation.md)分别说明了真实操作、模拟故障和未覆盖环境。[Windows CI 模板](examples/windows.yml)可用于基础和 OCR 两种依赖组合。提交问题时请给出可复现的最小步骤、版本和脱敏结果，删去凭据、账号、业务原文与桌面截图中的无关内容。
 
 本项目独立开发，依赖上游 Windows-MCP 的工具和桌面控制机制，与上游团队没有隶属关系。

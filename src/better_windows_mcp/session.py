@@ -96,6 +96,7 @@ class Session:
     created: float
     image: str
     secret: str = field(repr=False)
+    window_reader: bool = False
 
     def verify(self):
         port = port_of(self.endpoint)
@@ -137,7 +138,14 @@ def load(path: Path) -> Session:
         token = data["token"]
     if not isinstance(token, str) or not re.fullmatch(r"[A-Za-z0-9._~+/=-]{16,1024}", token):
         raise Blocked("会话凭据无效。")
-    session = Session(path, data["endpoint"], data["pid"], created, data["listener_image"], token)
+    enabled = (
+        path == MANAGED
+        and data.get("window_reader") is True
+        and data.get("server_packages", {}).get("windows-mcp") == "0.9.1"
+    )
+    session = Session(
+        path, data["endpoint"], data["pid"], created, data["listener_image"], token, enabled
+    )
     session.verify()
     return session
 
@@ -160,6 +168,7 @@ def publish(port: int, token: str) -> str:
     state = {
         "server_packages": {k: metadata.version(k) for k in ("windows-mcp", "fastmcp", "mcp")},
         "server_python": sys.version.split()[0],
+        "window_reader": not bool(os.environ.get("WINDOWS_MCP_EXCLUDE_PROCESSES")),
         "run_id": run_id,
         "pid": os.getpid(),
         "created": proc.create_time(),

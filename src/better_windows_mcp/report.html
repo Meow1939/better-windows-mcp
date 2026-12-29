@@ -18,10 +18,18 @@ footer{margin-top:24px;border-top:1px solid #cad6dd;padding-top:15px}details{mar
 @media print{body{background:white}main{padding:0}nav{display:none}section,table{break-inside:avoid}*{print-color-adjust:exact}}
 </style>
 <main>
-<header><small>BETTER WINDOWS MCP　/　0.9.1　/　管理员模式</small>
+<header><small>BETTER WINDOWS MCP　/　0.9.1　/　<!--INTEGRITY--></small>
 <h1>桌面自动化配对实测</h1>
 <p id="meta"></p>
 <span class="a">■ 原版直接调用</span>　<span class="b">■ 增强版</span>　<span class="muted">每对使用同一服务和练习窗口，给定相同任务与故障</span></header>
+<div id="speed" hidden>
+<section style="margin-bottom:22px">
+<b>正常任务 · 仅统计双方都通过的配对</b>
+<div class="grid" id="normal-metrics"></div>
+<p class="muted" id="interval"></p>
+<p class="muted" id="account"></p>
+</section>
+</div>
 <nav id="tabs"></nav>
 <section><div id="headline"></div><p id="note" class="muted"></p><div class="grid" id="cards"></div></section>
 <h2>累计结果</h2>
@@ -50,13 +58,13 @@ const sec=x=>x==null?'—':x.toFixed(2);
 const pct=x=>x==null?'—':(x*100).toFixed(1)+'%';
 const ratio=x=>x==null?'无共同成功样本':x===0?'持平':(x>0?'节省 ':'增加 ')+Math.abs(x).toFixed(2)+'%';
 function row(id,values){const line=document.createElement('tr');for(const value of values){const cell=document.createElement('td');cell.textContent=value;line.append(cell)}el(id).append(line)}
-function card(title,x,y,caption,fmt,scale){
+function card(title,x,y,caption,fmt,scale,container='cards'){
  const box=document.createElement('div');box.className='metric';
  const max=scale||Math.max(x||0,y||0,0.001);
  box.innerHTML='<b>'+title+'</b><div class="num"><span class="a">'+fmt(x)+'</span> → <span class="b">'+fmt(y)+'</span></div>';
  for(const [i,v] of [x,y].entries()){
   const lane=document.createElement('div');lane.className='track';lane.innerHTML=(i?'增强版':'原版')+'<div class="bar"><span class="'+(i?'alt':'')+'" style="width:'+((v||0)*100/max)+'%"></span></div>';box.append(lane)}
- const desc=document.createElement('div');desc.className='muted';desc.textContent=caption;box.append(desc);el('cards').append(box);
+ const desc=document.createElement('div');desc.className='muted';desc.textContent=caption;box.append(desc);el(container).append(box);
 }
 function show(k){
  const group=data.summary.by_scenario[k],a=group.native,b=group.better,t=group.paired.seconds;
@@ -74,6 +82,18 @@ function show(k){
  }
 }
 if(data){
+ const stats=data.performance?.normal;
+ if(stats?.both_passed && stats.native.read_seconds!=null && stats.better.read_seconds!=null){
+  el('speed').hidden=false;
+  const a=stats.native,b=stats.better;
+  const metric=(label,x,y,note,fmt=sec)=>card(label,x,y,note,fmt,null,'normal-metrics');
+  metric('正常总耗时（秒）',a.total_seconds,b.total_seconds,ratio(stats.total_reduction_pct)+' · '+stats.faster_pairs+' / '+stats.both_passed+' 对更快');
+  metric('读树总耗时（秒）',a.read_seconds,b.read_seconds,a.read_seconds?ratio(100*(a.read_seconds-b.read_seconds)/a.read_seconds):'—');
+  metric('完成读树次数',a.completed_reads,b.completed_reads,'含首次定位、重定位和动作后回读',String);
+  const ci=stats.bootstrap.total_reduction_pct_ci95;
+  if(ci)el('interval').textContent='按轮次编号分块重采样，累计耗时节省比例的 95% 区间为 '+ci[0].toFixed(2)+'% 至 '+ci[1].toFixed(2)+'%。仅反映本次同机重复测试的波动。';
+  el('account').textContent='原版 Snapshot '+a.snapshot_calls+' 次。增强版本机窗口读取 '+b.window_reads+' 次，Snapshot '+b.snapshot_calls+' 次。上游调用统计不含本地读取，时间统计包含所有读取尝试。';
+ }
  el('meta').textContent=data.summary.overall.pairs+' 对 · '+data.rows.length+' 轮　|　WinForms 独立判分　|　交替执行顺序';
  const {normal,fault}=data.summary.by_kind;
  for(const [label,g] of [['正常任务',normal],['故障安全',fault],['混合样本',normal&&fault&&data.summary.overall]]){
