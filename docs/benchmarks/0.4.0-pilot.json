@@ -1,0 +1,130 @@
+{
+  "phase": "engineering_probes_not_paired_benchmark",
+  "windows_mcp": "0.9.1",
+  "input_integrity": 8192,
+  "read_probes": [
+    {
+      "app": "Notepad++",
+      "scale_pct": 100,
+      "windows_dpi": 96,
+      "tab_height": 22,
+      "raw_tabs_ms": [
+        110.9,
+        111.94
+      ],
+      "snapshot_ms": 1498.15,
+      "snapshot_chars": 5988,
+      "complete_window_reader": "other_or_not_attempted"
+    },
+    {
+      "app": "VS Code",
+      "scale_pct": 100,
+      "windows_dpi": 96,
+      "tab_height": 31,
+      "raw_tabs_ms": [
+        38.6,
+        19.18
+      ],
+      "snapshot_ms": 2898.66,
+      "snapshot_chars": 22128,
+      "complete_window_reader": "timeout"
+    },
+    {
+      "app": "VS Code",
+      "scale_pct": 150,
+      "windows_dpi": 96,
+      "tab_height": 47,
+      "raw_tabs_ms": [
+        40.99,
+        21.92
+      ],
+      "snapshot_ms": 2926.24,
+      "snapshot_chars": 21979,
+      "complete_window_reader": "other_or_not_attempted"
+    },
+    {
+      "app": "Microsoft Edge",
+      "scale_pct": 100,
+      "windows_dpi": 96,
+      "tab_height": 41,
+      "raw_tabs_ms": [
+        56.42,
+        18.99
+      ],
+      "snapshot_ms": 420.7,
+      "snapshot_chars": 11059,
+      "complete_window_reader": "other_or_not_attempted"
+    },
+    {
+      "app": "Notepad++",
+      "scale_pct": 100,
+      "windows_dpi": 96,
+      "tab_height": 22,
+      "raw_tabs_ms": [
+        97.65,
+        67.05
+      ],
+      "snapshot_ms": 473.43,
+      "snapshot_chars": 5989,
+      "complete_window_reader": "other_or_not_attempted"
+    }
+  ],
+  "guard_action_probes": [
+    {
+      "app": "VS Code",
+      "scale_pct": 200,
+      "windows_dpi": 96,
+      "scope": "tabs",
+      "matched_seconds": [
+        0.825,
+        0.812
+      ]
+    },
+    {
+      "app": "VS Code",
+      "scale_pct": 100,
+      "windows_dpi": 96,
+      "scope": "tabs",
+      "matched_seconds": [
+        0.849,
+        0.82
+      ]
+    },
+    {
+      "app": "VS Code",
+      "scale_pct": 100,
+      "windows_dpi": 96,
+      "scope": "tabs",
+      "matched_seconds": [
+        0.86,
+        0.83
+      ]
+    },
+    {
+      "app": "Microsoft Edge",
+      "scale_pct": 150,
+      "windows_dpi": 96,
+      "scope": "tabs",
+      "matched_seconds": [
+        0.914,
+        0.844
+      ]
+    },
+    {
+      "app": "Notepad++",
+      "scale_pct": 100,
+      "windows_dpi": 96,
+      "scope": "scintilla",
+      "matched_seconds": [
+        0.899,
+        0.73
+      ]
+    }
+  ],
+  "edge_150_before_fix": [
+    "disabled_child_guard",
+    "disabled_child_guard",
+    "disabled_child_guard",
+    "disabled_child_guard"
+  ]
+}
