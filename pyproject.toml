@@ -1,0 +1,50 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "better-windows-mcp"
+version = "0.1.0"
+description = "更好的 Windows MCP | Verify Windows UI actions against a fresh, scoped observation"
+readme = "README.md"
+requires-python = ">=3.14"
+classifiers = ["Operating System :: Microsoft :: Windows", "Development Status :: 3 - Alpha"]
+dependencies = [
+    "windows-mcp==0.9.1",
+    "fastmcp>=4.2.5,<4.3",
+    "mcp>=2.3,<2.5",
+    "httpx2>=2.13,<3",
+    "jsonschema>=4.25,<5",
+    "pywin32>=311",
+    "psutil>=7.2,<8",
+    "pillow>=12,<14",
+    "uvicorn>=0.35,<1",
+]
+
+[project.scripts]
+better-windows-mcp = "better_windows_mcp.__main__:main"
+
+[project.optional-dependencies]
+ocr = [
+    "winrt-Windows.Media.Ocr>=4!10,<5!0",
+    "winrt-Windows.Globalization>=4!10,<5!0",
+    "winrt-Windows.Graphics.Imaging>=4!10,<5!0",
+    "winrt-Windows.Storage.Streams>=4!10,<5!0",
+    "winrt-Windows.Foundation>=4!10,<5!0",
+    "winrt-Windows.Foundation.Collections>=4!10,<5!0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/better_windows_mcp"]
+
+[tool.uv]
+environments = ["sys_platform == 'win32' and platform_machine == 'AMD64' and platform_python_implementation == 'CPython'"]
+
+[dependency-groups]
+dev = ["ruff>=0.14"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E9", "F", "I", "B"]

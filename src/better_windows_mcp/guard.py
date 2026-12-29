@@ -1,0 +1,188 @@
+"""One fresh observation, one bounded action, one independent read-back."""
+
+import asyncio
+import io
+import re
+import secrets
+import time
+from dataclasses import dataclass
+from typing import Literal
+
+from PIL import Image
+
+from .client import Bridge, Snapshot, scoped_tree
+from .desktop import Window, check_hit, foreground, pixel_to_screen
+from .session import Blocked
+
+Action = Literal["click", "scroll_down", "scroll_up", "type", "clear"]
+REF = re.compile(r"^[ │├└─]*\[#(\d+)\][ ]+\((-?\d+),[ ]*(-?\d+)\)", re.MULTILINE)
+MAX_AGE = 60
+
+
+@dataclass
+class Observation:
+    revision: str
+    at: float
+    window: Window
+    snapshot: Snapshot
+
+    def public(self):
+        return {
+            "revision": self.revision,
+            "title": self.window.title,
+            "region": self.window.region,
+            "dpi": self.window.dpi,
+            "integrity": self.window.level,
+            "image_size": self.snapshot.size,
+            "untrusted_ui_tree": self.snapshot.tree[:24000],
+            "truncated": len(self.snapshot.tree) > 24000,
+        }
+
+    def resolve(self, ref, pixel):
+        if (ref is None) == (pixel is None):
+            raise Blocked("请提供一个控件编号或截图像素点，二选一。")
+        if ref is not None:
+            matches = [
+                (int(x), int(y))
+                for label, x, y in REF.findall(self.snapshot.tree[:24000])
+                if int(label) == ref
+            ]
+            if len(matches) != 1:
+                raise Blocked("未找到唯一控件，请重新读取界面。")
+            return matches[0]
+        if self.snapshot.size is None or len(pixel) != 2:
+            raise Blocked("使用图像坐标前，请先带图观察。")
+        return pixel_to_screen(pixel, self.window.region, self.snapshot.size)
+
+
+def plan(action: Action, point, text: str):
+    loc = list(point)
+    if action != "type" and text:
+        raise Blocked("只有 type 可以带入文本。")
+    if action == "click":
+        return "Click", dict(loc=loc, clicks=1, button="left")
+    if action in ("scroll_up", "scroll_down"):
+        return "Scroll", dict(loc=loc, type="vertical", direction=action[7:], wheel_times=1)
+    if action in ("type", "clear"):
+        if action == "type" and (
+            not text or len(text) > 256 or not text.isprintable() or "{" in text or "}" in text
+        ):
+            raise Blocked("请输入 1 至 256 个可打印字符，禁止换行、制表符和按键转义。")
+        return "Type", dict(loc=loc, text=text, clear=action == "clear", press_enter=False)
+    raise Blocked("不支持的动作。")
+
+
+def patch_at(snap, pixel):
+    x, y = pixel
+    with Image.open(io.BytesIO(snap.image)) as image:
+        return image.crop((x - 16, y - 16, x + 17, y + 17)).convert("RGB").tobytes()
+
+
+def expected(tree: str, appears: str, disappears: str) -> bool:
+    return (
+        bool(tree.strip())
+        and (not appears or appears in tree)
+        and (not disappears or disappears not in tree)
+    )
+
+
+class Guard:
+    def __init__(self, bridge: Bridge, pid: int):
+        self.bridge = bridge
+        self.pid = pid
+        self.last: Observation | None = None
+        self.lock = asyncio.Lock()
+        self.pinned = None
+
+    async def _read(self, vision: bool):
+        w = foreground(self.pid)
+        identity = (w.hwnd, w.created)
+        if self.pinned and self.pinned != identity:
+            raise Blocked("目标窗口已更换，请检查弹窗。切换目标需要重启桥接。")
+        snap = await self.bridge.snapshot(w.region, vision)
+        snap.tree = scoped_tree(snap.tree, w.title)
+        if w != foreground(self.pid, w.hwnd):
+            raise Blocked("读取期间目标窗口发生改变，请重新观察。")
+        self.pinned = identity
+        return Observation(secrets.token_hex(8), time.monotonic(), w, snap)
+
+    async def observe(self, vision=False):
+        async with self.lock:
+            self.last = None
+            self.last = await self._read(vision)
+            return self.last
+
+    async def act(
+        self,
+        revision: str,
+        action: Action,
+        *,
+        ref: int | None = None,
+        pixel: list[int] | None = None,
+        text="",
+        appears="",
+        disappears="",
+        after_vision=False,
+    ):
+        async with self.lock:
+            before, self.last = self.last, None
+            if not before or before.revision != revision or time.monotonic() - before.at > MAX_AGE:
+                raise Blocked("观察已过期或已被使用，请重新观察。")
+            point = before.resolve(ref, pixel)
+            tool, args = plan(action, point, text)
+            if appears and disappears:
+                raise Blocked("一次只检查一个出现或消失条件。")
+            check = bool(appears or disappears)
+            if check and not before.snapshot.tree:
+                raise Blocked("控件树中缺少目标窗口，无法检查变化前的状态。")
+            if check and expected(before.snapshot.tree, appears, disappears):
+                raise Blocked("预期条件在操作前已经成立，不重复执行。")
+            current = await self._read(pixel is not None)
+            if current.window != before.window or current.snapshot.tree != before.snapshot.tree:
+                raise Blocked("窗口或控件树已变化，原定位失效。")
+            if pixel is not None and (
+                current.snapshot.size != before.snapshot.size
+                or patch_at(current.snapshot, pixel) != patch_at(before.snapshot, pixel)
+            ):
+                raise Blocked("落点附近图像已变化，禁止使用旧坐标。")
+            check_hit(current.window, point, self.bridge.session.pid, require_edit=tool == "Type")
+            try:
+                await self.bridge.call(tool, **args)
+                deadline = time.monotonic() + 2
+                while True:
+                    await asyncio.sleep(0.18)
+                    after = await self._read(after_vision)
+                    if (
+                        not check
+                        or expected(after.snapshot.tree, appears, disappears)
+                        or time.monotonic() >= deadline
+                    ):
+                        break
+            except Exception:
+                raise Blocked(
+                    "动作可能已执行，无法可靠回读。请先核查当前状态，切勿重放。"
+                ) from None
+            verdict = "unchecked"
+            if check:
+                verdict = (
+                    "matched"
+                    if expected(after.snapshot.tree, appears, disappears)
+                    else "unconfirmed"
+                )
+            # Reuse the read-back for targeting, never as authorization to repeat.
+            # The next action still gets a fresh preflight snapshot.
+            if (
+                verdict != "unconfirmed"
+                and after.snapshot.tree
+                and (before.snapshot.tree != after.snapshot.tree or before.window != after.window)
+            ):
+                self.last = after
+            return {
+                "tool": tool,
+                "call_returned": True,
+                "ui_expectation": verdict,
+                "revision_after": self.last.revision if self.last else None,
+                "tree_changed": before.snapshot.tree != after.snapshot.tree,
+                "business_completed": None,
+                "untrusted_ui_tree_after": after.snapshot.tree[:24000],
+            }

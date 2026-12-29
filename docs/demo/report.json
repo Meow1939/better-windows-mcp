@@ -1,0 +1,83 @@
+{
+  "steps": [
+    {
+      "step": "switch",
+      "call": "Click",
+      "target": "uia",
+      "ui_expectation": "matched",
+      "oracle_match": true,
+      "mode": 1,
+      "first_index": 0,
+      "length": 0
+    },
+    {
+      "step": "focus",
+      "call": "Click",
+      "target": "uia",
+      "ui_expectation": "unchecked",
+      "oracle_match": true,
+      "mode": 1,
+      "first_index": 0,
+      "length": 0
+    },
+    {
+      "step": "type",
+      "call": "Type",
+      "target": "uia",
+      "ui_expectation": "unchecked",
+      "oracle_match": true,
+      "mode": 1,
+      "first_index": 0,
+      "length": 6
+    },
+    {
+      "step": "scroll_down",
+      "call": "Scroll",
+      "target": "uia",
+      "ui_expectation": "unchecked",
+      "oracle_match": true,
+      "mode": 1,
+      "first_index": 3,
+      "length": 6
+    },
+    {
+      "step": "scroll_up",
+      "call": "Scroll",
+      "target": "uia",
+      "ui_expectation": "unchecked",
+      "oracle_match": true,
+      "mode": 1,
+      "first_index": 0,
+      "length": 6
+    },
+    {
+      "step": "clear",
+      "call": "Type",
+      "target": "uia",
+      "ui_expectation": "unchecked",
+      "oracle_match": true,
+      "mode": 1,
+      "first_index": 0,
+      "length": 0
+    },
+    {
+      "step": "restore",
+      "call": "Click",
+      "target": "uia",
+      "ui_expectation": "unchecked",
+      "oracle_match": true,
+      "mode": 0,
+      "first_index": 0,
+      "length": 0
+    }
+  ],
+  "business_completed": null,
+  "region_size": [
+    600,
+    448
+  ],
+  "dpi": 96,
+  "random_title_matched": true,
+  "restored": true,
+  "seconds": 54.06
+}

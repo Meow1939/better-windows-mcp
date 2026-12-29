@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.py[cod]
+dist/
+build/
+*.egg-info/
+*.log
+*.env
+.env.*
+session*.json
+evidence/
+reports/
+*.local.*
+*.toml.bak

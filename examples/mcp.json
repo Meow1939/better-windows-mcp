@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "better-windows": {
+      "command": "C:\\path\\to\\better-windows-mcp\\.venv\\Scripts\\python.exe",
+      "args": ["-I", "-m", "better_windows_mcp", "serve", "--app", "notepad.exe"]
+    }
+  }
+}
