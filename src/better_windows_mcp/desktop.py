@@ -103,6 +103,10 @@ def check_hit(window, point, input_pid, *, require_edit=False):
     hit = gui.WindowFromPoint((x, y))
     if not hit or gui.GetAncestor(hit, 2) != window.hwnd or not gui.IsWindowEnabled(hit):
         raise Blocked("落点有遮挡、被禁用或不属于目标窗口。")
+    # WindowFromPoint skips disabled controls and may report their parent.
+    child = gui.ChildWindowFromPointEx(window.hwnd, gui.ScreenToClient(window.hwnd, (x, y)), 1)
+    if child and not gui.IsWindowEnabled(child):
+        raise Blocked("落点对应的子控件处于禁用状态。")
     if require_edit:
         cls = gui.GetClassName(hit).lower()
         if hit != window.focus or not (

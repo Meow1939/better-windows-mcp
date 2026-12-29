@@ -2,17 +2,19 @@
 
 **让智能体在操作 Windows 桌面之后，能说明界面到底发生了什么。**
 
-[快速开始](#快速开始) · [接入智能体](#接入智能体) · [中文任务提示词](docs/task-template.md) · [实测记录](docs/validation.md) · [技术研究](docs/research.md) · [安全边界](SECURITY.md)
+[快速开始](#快速开始) · [接入智能体](#接入智能体) · [中文任务提示词](docs/task-template.md) · [管理员对照实测](docs/benchmark.md) · [技术研究](docs/research.md) · [安全边界](SECURITY.md)
 
-本项目在 [CursorTouch/Windows-MCP](https://github.com/CursorTouch/Windows-MCP) 上增加一个面向单个前台窗口的 MCP 服务。适合 Windows 客户端的可恢复操作、表单检查和回归测试。首版支持 Windows 10/11 x64、CPython 3.14，仍处于实验阶段。
+本项目在 [CursorTouch/Windows-MCP](https://github.com/CursorTouch/Windows-MCP) 上增加一个面向单个前台窗口的 MCP 服务。适合 Windows 客户端的可恢复操作、表单检查和回归测试。支持 Windows 10/11 x64、CPython 3.14，仍处于实验阶段。
 
 一个典型问题是，模型看见了“已知晓”，上游也返回了“已点击”，于是把工单记成已结案。这里将三个结果分开返回。工具调用是否返回、界面上是否出现指定变化、业务是否完成，各自需要证据。最后一项默认保留为 `null`。
 
 | 操作前 | 输入并下滚一格 | 清空并恢复 |
 |:---:|:---:|:---:|
-| ![空白搜索框和第 1 行](docs/demo/01-before.png) | ![输入检查2048，首行变为第 4 行](docs/demo/02-typed-scrolled.png) | ![恢复视图、空框和第 1 行](docs/demo/03-restored.png) |
+| ![空白搜索框和第 1 行](docs/benchmarks/windows-mcp-0.9.1/demo/01-before.png) | ![输入检查2048，首行变为第 4 行](docs/benchmarks/windows-mcp-0.9.1/demo/02-typed-scrolled.png) | ![恢复视图、空框和第 1 行](docs/benchmarks/windows-mcp-0.9.1/demo/03-restored.png) |
 
-上面是实际 Windows MCP 截图。独立的 WinForms 练习窗口核对了随机标题、视图、焦点、文本和首行索引。[查看逐步记录](docs/demo/report.json)。
+截图取自 Windows MCP 0.9.1 管理员实例。测试读取了随机标题，并用独立的 WinForms 练习窗口核对视图、焦点、文本和首行索引。[查看逐步记录](docs/benchmarks/windows-mcp-0.9.1/demo/report.json)。
+
+**0.2.0 实测**　同一台电脑、同一个 0.9.1 管理员服务，共 30 对、60 轮。直接调用和启用保护层的正常任务都通过了 12/12，保护层累计多用 1.46% 的时间。注入旧坐标、禁用按钮和重复请求后，安全通过从 6/18 提高到 18/18，误操作从 12 次降到 0 次。故障占测试的 60%，无法据此推算实际业务提速。[查看判分方法、逐轮数据与离线报告](docs/benchmark.md)。
 
 ## 快速开始
 
@@ -59,7 +61,7 @@ uv sync --locked --python 3.14
 |---|---|---|
 | `diagnose` | 任务开始 | 返回实际的上游工具、连接检查、客户端和输入进程完整性 |
 | `observe` | 操作前或状态不明 | 默认按目标窗口筛选 UIA 控件树，生成 60 秒内有效的一次性 `revision`。可选 `vision` 和 `ocr` |
-| `act` | 只执行一步 | `click`、`type`、`clear`、`scroll_down`、`scroll_up`。执行前重读，核对焦点、位置、落点、权限和控件树，之后回读 |
+| `act` | 只执行一步 | `click`、`type`、`clear`、`scroll_down`、`scroll_up`。执行前核验原生控件状态或重读 UIA 树，核对焦点、位置、落点和权限，执行后回读 |
 | `release_control` | 完成或等候用户 | 使最近观察失效，交还桌面控制权。后台服务由独立命令停止 |
 
 例如，若观察结果中出现 `[#7] ... 按钮 "切换视图"`，调用参数如下。编号和 `revision` 都取自当前观察。
@@ -91,6 +93,21 @@ MCP 客户端也可以使用内置提示 `verified_task(goal, success, allowed)`
 
 仅在确有需要、明确授权且信任本机环境时，使用 `start --admin`，本人确认 UAC。新建实例默认提供 8 个上游工具。显式加 `--all-tools` 才请求完整工具集，包含 PowerShell、文件和注册表操作。**同账户的其他程序也可能调用管理员端点。** 使用前阅读[安全说明](SECURITY.md)。提供 [启动脚本](scripts/start.ps1)、[停止脚本](scripts/stop.ps1)和[只读 Python 客户端示例](examples/inspect_server.py)。
 
+## 复现 0.9.1 管理员对照
+
+请先确认当前桌面可供独占，其他自动化程序已停止操作。若本项目正在托管普通权限实例，请先执行 `stop`。外部实例不会被停止。`--managed-only` 跳过外部实例发现，避免在测新版时复用旧版。UAC 由本人确认。
+
+```powershell
+.\.venv\Scripts\better-windows-mcp.exe start --admin --managed-only
+.\.venv\Scripts\better-windows-mcp.exe doctor
+.\.venv\Scripts\better-windows-mcp.exe benchmark --pairs 6 --output .\reports\run-01
+.\.venv\Scripts\better-windows-mcp.exe stop
+```
+
+检查 `server_packages` 中的上游版本和 `input_integrity`，不要用客户端的 `local_packages` 替代。基准命令要求服务器版本为 0.9.1，监听进程完整性为 12288。每个场景重复 6 对，共 60 轮。测试期间鼠标会移动，输入仅在练习窗口中进行。按 Ctrl + Shift + Alt + Backspace 可接管桌面。
+
+结果目录含离线交互报告 `report.html`、逐轮 `trials.csv`、步骤明细 `trials.jsonl`、`environment.json` 和 `summary.json`。中断后可用相同测试参数和新的输出目录，追加 `--resume-from .\reports\run-01` 导入已完成的配对。详情见[判分规则与数据](docs/benchmark.md)。
+
 ## 验证与贡献
 
 ```powershell
@@ -100,6 +117,6 @@ uv run --no-sync ruff format --check src tests
 uv build --wheel
 ```
 
-[测试说明](docs/validation.md)区分了真实操作、模拟故障和未覆盖环境。[Windows CI 模板](examples/windows.yml)可用于基础和 OCR 两种依赖组合。提交问题时请给出可复现的最小步骤、版本和脱敏结果，删去凭据、账号、业务原文与桌面截图中的无关内容。
+[0.2.0 实测](docs/benchmark.md)与[0.1.0 历史验证](docs/validation.md)分别说明了真实操作、模拟故障和未覆盖环境。[Windows CI 模板](examples/windows.yml)可用于基础和 OCR 两种依赖组合。提交问题时请给出可复现的最小步骤、版本和脱敏结果，删去凭据、账号、业务原文与桌面截图中的无关内容。
 
 本项目独立开发，依赖上游 Windows-MCP 的工具和桌面控制机制，与上游团队没有隶属关系。

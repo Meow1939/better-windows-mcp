@@ -43,7 +43,7 @@ async def dispatch(args):
     from .lifecycle import start, stop
 
     if args.command == "start":
-        return await start(args.admin, args.all_tools)
+        return await start(args.admin, args.all_tools, args.managed_only)
     if args.command == "stop":
         return await stop()
     if args.command == "doctor":
@@ -61,6 +61,14 @@ async def dispatch(args):
 
         async with connect() as bridge:
             return await exercise(bridge, args.output)
+    if args.command == "benchmark":
+        from .benchmark import benchmark
+        from .session import load
+
+        if not MANAGED.exists():
+            raise Blocked("请先执行 start --admin --managed-only。")
+        async with connect(load(MANAGED)) as bridge:
+            return await benchmark(bridge, args.output, args.pairs, resume_from=args.resume_from)
 
 
 def main():
@@ -74,8 +82,15 @@ def main():
     )
     start = sub.add_parser("start", help="优先复用，必要时在本机启动")
     start.add_argument("--admin", action="store_true", help="需要时通过 UAC 以管理员身份启动")
+    start.add_argument(
+        "--managed-only", action="store_true", help="只复用本项目实例，不连接外部版本"
+    )
     start.add_argument("--all-tools", action="store_true", help="新建实例时显式启用完整上游工具集")
     sub.add_parser("stop", help="仅停止本项目托管的实例")
+    bench = sub.add_parser("benchmark", help="在真实练习窗口交替对照原版与增强策略")
+    bench.add_argument("--pairs", type=int, default=6, choices=range(1, 31))
+    bench.add_argument("--output", type=Path, required=True, help="全新的基准测试结果目录")
+    bench.add_argument("--resume-from", type=Path, help="续跑同一计划，保留旧目录中的完整配对")
     sub.add_parser("demo", help="真实操作独立练习窗口").add_argument(
         "--output", type=Path, help="全新的截图及报告目录"
     )

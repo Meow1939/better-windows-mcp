@@ -12,11 +12,24 @@ from PIL import Image
 
 from .client import Bridge, Snapshot, scoped_tree
 from .desktop import Window, check_hit, foreground, pixel_to_screen
+from .native import form_state, supports
 from .session import Blocked
 
 Action = Literal["click", "scroll_down", "scroll_up", "type", "clear"]
 REF = re.compile(r"^[ │├└─]*\[#(\d+)\][ ]+\((-?\d+),[ ]*(-?\d+)\)", re.MULTILINE)
 MAX_AGE = 60
+
+
+def semantic_tree(tree):
+    """Windows MCP samples a different inner point for scroll nodes on each read."""
+
+    def stable(match):
+        line = match.string[match.end() :].partition("\n")[0]
+        if re.search(r"\[[vh]:-?[\d.]+%\]$", line):
+            return match.group(0).split("(")[0] + "(scroll)"
+        return match.group(0)
+
+    return REF.sub(stable, tree)
 
 
 @dataclass
@@ -25,6 +38,7 @@ class Observation:
     at: float
     window: Window
     snapshot: Snapshot
+    native: dict | None = None
 
     def public(self):
         return {
@@ -35,7 +49,7 @@ class Observation:
             "integrity": self.window.level,
             "image_size": self.snapshot.size,
             "untrusted_ui_tree": self.snapshot.tree[:24000],
-            "truncated": len(self.snapshot.tree) > 24000,
+            "truncated": len(self.snapshot.tree) > 24000 or not self.snapshot.complete,
         }
 
     def resolve(self, ref, pixel):
@@ -87,24 +101,27 @@ def expected(tree: str, appears: str, disappears: str) -> bool:
 
 
 class Guard:
-    def __init__(self, bridge: Bridge, pid: int):
+    def __init__(self, bridge: Bridge, pid: int, *, fast_native=True):
         self.bridge = bridge
         self.pid = pid
         self.last: Observation | None = None
         self.lock = asyncio.Lock()
         self.pinned = None
+        self.fast_native = fast_native
 
     async def _read(self, vision: bool):
         w = foreground(self.pid)
         identity = (w.hwnd, w.created)
         if self.pinned and self.pinned != identity:
             raise Blocked("目标窗口已更换，请检查弹窗。切换目标需要重启桥接。")
+        start_state = form_state(w) if self.fast_native else None
         snap = await self.bridge.snapshot(w.region, vision)
         snap.tree = scoped_tree(snap.tree, w.title)
         if w != foreground(self.pid, w.hwnd):
             raise Blocked("读取期间目标窗口发生改变，请重新观察。")
         self.pinned = identity
-        return Observation(secrets.token_hex(8), time.monotonic(), w, snap)
+        stable = start_state if start_state and start_state == form_state(w) else None
+        return Observation(secrets.token_hex(8), time.monotonic(), w, snap, stable)
 
     async def observe(self, vision=False):
         async with self.lock:
@@ -135,10 +152,22 @@ class Guard:
             check = bool(appears or disappears)
             if check and not before.snapshot.tree:
                 raise Blocked("控件树中缺少目标窗口，无法检查变化前的状态。")
+            if check and not before.snapshot.complete:
+                raise Blocked("控件树不完整，无法确认操作前条件。")
             if check and expected(before.snapshot.tree, appears, disappears):
                 raise Blocked("预期条件在操作前已经成立，不重复执行。")
-            current = await self._read(pixel is not None)
-            if current.window != before.window or current.snapshot.tree != before.snapshot.tree:
+            fast = (
+                pixel is None
+                and before.snapshot.complete
+                and time.monotonic() - before.at < 5
+                and supports(before.native, point, action)
+            )
+            if before.native and form_state(before.window) != before.native:
+                raise Blocked("原生控件位置、状态或文字已改变，禁止使用旧观察。")
+            current = before if fast else await self._read(pixel is not None)
+            if current.window != before.window or semantic_tree(
+                current.snapshot.tree
+            ) != semantic_tree(before.snapshot.tree):
                 raise Blocked("窗口或控件树已变化，原定位失效。")
             if pixel is not None and (
                 current.snapshot.size != before.snapshot.size
@@ -150,7 +179,7 @@ class Guard:
                 await self.bridge.call(tool, **args)
                 deadline = time.monotonic() + 2
                 while True:
-                    await asyncio.sleep(0.18)
+                    await asyncio.sleep(0.05 if fast else 0.18)
                     after = await self._read(after_vision)
                     if (
                         not check
@@ -167,22 +196,29 @@ class Guard:
                 verdict = (
                     "matched"
                     if expected(after.snapshot.tree, appears, disappears)
+                    and (not disappears or after.snapshot.complete)
                     else "unconfirmed"
                 )
             # Reuse the read-back for targeting, never as authorization to repeat.
             # The next action still gets a fresh preflight snapshot.
+            changed = semantic_tree(before.snapshot.tree) != semantic_tree(after.snapshot.tree)
             if (
                 verdict != "unconfirmed"
                 and after.snapshot.tree
-                and (before.snapshot.tree != after.snapshot.tree or before.window != after.window)
+                and (
+                    changed
+                    or before.window != after.window
+                    or (before.native and after.native and before.native != after.native)
+                )
             ):
                 self.last = after
             return {
                 "tool": tool,
+                "preflight": "native" if fast else "uia",
                 "call_returned": True,
                 "ui_expectation": verdict,
                 "revision_after": self.last.revision if self.last else None,
-                "tree_changed": before.snapshot.tree != after.snapshot.tree,
+                "tree_changed": changed,
                 "business_completed": None,
                 "untrusted_ui_tree_after": after.snapshot.tree[:24000],
             }

@@ -43,6 +43,7 @@ class GuardTests(unittest.IsolatedAsyncioTestCase):
             session=SimpleNamespace(pid=80), snapshot=AsyncMock(), call=AsyncMock()
         )
         self.guard = guard.Guard(self.bridge, WINDOW.pid)
+        self.enterContext(patch.object(guard, "form_state", return_value=None))
         self.foreground = self.enterContext(patch.object(guard, "foreground", return_value=WINDOW))
         self.hit = self.enterContext(patch.object(guard, "check_hit"))
         # A local clock keeps the postcondition timeout deterministic without

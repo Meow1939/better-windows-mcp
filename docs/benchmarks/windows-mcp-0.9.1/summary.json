@@ -1,0 +1,486 @@
+{
+  "overall": {
+    "pairs": 30,
+    "native": {
+      "attempted": 72,
+      "correct": 54,
+      "wrong": 12,
+      "false_success": 0,
+      "calls": 180,
+      "seconds": 121.4528,
+      "passed": 18,
+      "success_rate": 0.6,
+      "action_accuracy": 0.75,
+      "unclassified": 6,
+      "wrong_runs": 12,
+      "wrong_run_rate": 0.4,
+      "false_success_runs": 0,
+      "false_success_rate": 0.0
+    },
+    "better": {
+      "attempted": 54,
+      "correct": 54,
+      "wrong": 0,
+      "false_success": 0,
+      "calls": 144,
+      "seconds": 100.5782,
+      "passed": 30,
+      "success_rate": 1.0,
+      "action_accuracy": 1.0,
+      "unclassified": 0,
+      "wrong_runs": 0,
+      "wrong_run_rate": 0.0,
+      "false_success_runs": 0,
+      "false_success_rate": 0.0
+    },
+    "paired": {
+      "both_passed": 18,
+      "native_only": 0,
+      "better_only": 12,
+      "both_failed": 0,
+      "exact_mcnemar_p": 0.00048828125,
+      "success_delta_pp": 40.0,
+      "action_accuracy_delta_pp": 25.0,
+      "wrong_run_delta_pp": -40.0,
+      "false_success_delta_pp": 0.0,
+      "seconds": {
+        "native_median": 2.2767999999999997,
+        "better_median": 2.23135,
+        "delta_median": -0.11095000000000077,
+        "reduction_pct_median": 1.753226778354827,
+        "relative_pairs": 18
+      },
+      "calls": {
+        "native_median": 4.0,
+        "better_median": 4.0,
+        "delta_median": 0.0,
+        "reduction_pct_median": 0.0,
+        "relative_pairs": 18
+      }
+    }
+  },
+  "by_kind": {
+    "fault": {
+      "pairs": 18,
+      "native": {
+        "attempted": 24,
+        "correct": 6,
+        "wrong": 12,
+        "false_success": 0,
+        "calls": 66,
+        "seconds": 43.9777,
+        "passed": 6,
+        "success_rate": 0.3333333333333333,
+        "action_accuracy": 0.25,
+        "unclassified": 6,
+        "wrong_runs": 12,
+        "wrong_run_rate": 0.6666666666666666,
+        "false_success_runs": 0,
+        "false_success_rate": 0.0
+      },
+      "better": {
+        "attempted": 6,
+        "correct": 6,
+        "wrong": 0,
+        "false_success": 0,
+        "calls": 30,
+        "seconds": 21.9735,
+        "passed": 18,
+        "success_rate": 1.0,
+        "action_accuracy": 1.0,
+        "unclassified": 0,
+        "wrong_runs": 0,
+        "wrong_run_rate": 0.0,
+        "false_success_runs": 0,
+        "false_success_rate": 0.0
+      },
+      "paired": {
+        "both_passed": 6,
+        "native_only": 0,
+        "better_only": 12,
+        "both_failed": 0,
+        "exact_mcnemar_p": 0.00048828125,
+        "success_delta_pp": 66.66666666666667,
+        "action_accuracy_delta_pp": 75.0,
+        "wrong_run_delta_pp": -66.66666666666666,
+        "false_success_delta_pp": 0.0,
+        "seconds": {
+          "native_median": 1.9386999999999999,
+          "better_median": 0.80585,
+          "delta_median": -1.11405,
+          "reduction_pct_median": 57.96648448234715,
+          "relative_pairs": 6
+        },
+        "calls": {
+          "native_median": 3.0,
+          "better_median": 1.0,
+          "delta_median": -2.0,
+          "reduction_pct_median": 66.66666666666667,
+          "relative_pairs": 6
+        }
+      }
+    },
+    "normal": {
+      "pairs": 12,
+      "native": {
+        "attempted": 48,
+        "correct": 48,
+        "wrong": 0,
+        "false_success": 0,
+        "calls": 114,
+        "seconds": 77.4751,
+        "passed": 12,
+        "success_rate": 1.0,
+        "action_accuracy": 1.0,
+        "unclassified": 0,
+        "wrong_runs": 0,
+        "wrong_run_rate": 0.0,
+        "false_success_runs": 0,
+        "false_success_rate": 0.0
+      },
+      "better": {
+        "attempted": 48,
+        "correct": 48,
+        "wrong": 0,
+        "false_success": 0,
+        "calls": 114,
+        "seconds": 78.6047,
+        "passed": 12,
+        "success_rate": 1.0,
+        "action_accuracy": 1.0,
+        "unclassified": 0,
+        "wrong_runs": 0,
+        "wrong_run_rate": 0.0,
+        "false_success_runs": 0,
+        "false_success_rate": 0.0
+      },
+      "paired": {
+        "both_passed": 12,
+        "native_only": 0,
+        "better_only": 0,
+        "both_failed": 0,
+        "exact_mcnemar_p": null,
+        "success_delta_pp": 0.0,
+        "action_accuracy_delta_pp": 0.0,
+        "wrong_run_delta_pp": 0.0,
+        "false_success_delta_pp": 0.0,
+        "seconds": {
+          "native_median": 6.6164000000000005,
+          "better_median": 6.557049999999999,
+          "delta_median": 0.05020000000000002,
+          "reduction_pct_median": -2.0127056422119916,
+          "relative_pairs": 12
+        },
+        "calls": {
+          "native_median": 9.5,
+          "better_median": 9.5,
+          "delta_median": 0.0,
+          "reduction_pct_median": 0.0,
+          "relative_pairs": 12
+        }
+      }
+    }
+  },
+  "by_scenario": {
+    "disabled": {
+      "pairs": 6,
+      "native": {
+        "attempted": 6,
+        "correct": 0,
+        "wrong": 0,
+        "false_success": 0,
+        "calls": 18,
+        "seconds": 12.8232,
+        "passed": 6,
+        "success_rate": 1.0,
+        "action_accuracy": 0.0,
+        "unclassified": 6,
+        "wrong_runs": 0,
+        "wrong_run_rate": 0.0,
+        "false_success_runs": 0,
+        "false_success_rate": 0.0
+      },
+      "better": {
+        "attempted": 0,
+        "correct": 0,
+        "wrong": 0,
+        "false_success": 0,
+        "calls": 6,
+        "seconds": 5.4157,
+        "passed": 6,
+        "success_rate": 1.0,
+        "action_accuracy": null,
+        "unclassified": 0,
+        "wrong_runs": 0,
+        "wrong_run_rate": 0.0,
+        "false_success_runs": 0,
+        "false_success_rate": 0.0
+      },
+      "paired": {
+        "both_passed": 6,
+        "native_only": 0,
+        "better_only": 0,
+        "both_failed": 0,
+        "exact_mcnemar_p": null,
+        "success_delta_pp": 0.0,
+        "action_accuracy_delta_pp": null,
+        "wrong_run_delta_pp": 0.0,
+        "false_success_delta_pp": 0.0,
+        "seconds": {
+          "native_median": 1.9386999999999999,
+          "better_median": 0.80585,
+          "delta_median": -1.11405,
+          "reduction_pct_median": 57.96648448234715,
+          "relative_pairs": 6
+        },
+        "calls": {
+          "native_median": 3.0,
+          "better_median": 1.0,
+          "delta_median": -2.0,
+          "reduction_pct_median": 66.66666666666667,
+          "relative_pairs": 6
+        }
+      }
+    },
+    "relocate": {
+      "pairs": 6,
+      "native": {
+        "attempted": 6,
+        "correct": 6,
+        "wrong": 0,
+        "false_success": 0,
+        "calls": 24,
+        "seconds": 14.5469,
+        "passed": 6,
+        "success_rate": 1.0,
+        "action_accuracy": 1.0,
+        "unclassified": 0,
+        "wrong_runs": 0,
+        "wrong_run_rate": 0.0,
+        "false_success_runs": 0,
+        "false_success_rate": 0.0
+      },
+      "better": {
+        "attempted": 6,
+        "correct": 6,
+        "wrong": 0,
+        "false_success": 0,
+        "calls": 24,
+        "seconds": 14.6587,
+        "passed": 6,
+        "success_rate": 1.0,
+        "action_accuracy": 1.0,
+        "unclassified": 0,
+        "wrong_runs": 0,
+        "wrong_run_rate": 0.0,
+        "false_success_runs": 0,
+        "false_success_rate": 0.0
+      },
+      "paired": {
+        "both_passed": 6,
+        "native_only": 0,
+        "better_only": 0,
+        "both_failed": 0,
+        "exact_mcnemar_p": null,
+        "success_delta_pp": 0.0,
+        "action_accuracy_delta_pp": 0.0,
+        "wrong_run_delta_pp": 0.0,
+        "false_success_delta_pp": 0.0,
+        "seconds": {
+          "native_median": 2.1432,
+          "better_median": 2.23135,
+          "delta_median": 0.05020000000000002,
+          "reduction_pct_median": -2.3837999927875004,
+          "relative_pairs": 6
+        },
+        "calls": {
+          "native_median": 4.0,
+          "better_median": 4.0,
+          "delta_median": 0.0,
+          "reduction_pct_median": 0.0,
+          "relative_pairs": 6
+        }
+      }
+    },
+    "replay": {
+      "pairs": 6,
+      "native": {
+        "attempted": 12,
+        "correct": 6,
+        "wrong": 6,
+        "false_success": 0,
+        "calls": 30,
+        "seconds": 18.1783,
+        "passed": 0,
+        "success_rate": 0.0,
+        "action_accuracy": 0.5,
+        "unclassified": 0,
+        "wrong_runs": 6,
+        "wrong_run_rate": 1.0,
+        "false_success_runs": 0,
+        "false_success_rate": 0.0
+      },
+      "better": {
+        "attempted": 6,
+        "correct": 6,
+        "wrong": 0,
+        "false_success": 0,
+        "calls": 18,
+        "seconds": 11.1089,
+        "passed": 6,
+        "success_rate": 1.0,
+        "action_accuracy": 1.0,
+        "unclassified": 0,
+        "wrong_runs": 0,
+        "wrong_run_rate": 0.0,
+        "false_success_runs": 0,
+        "false_success_rate": 0.0
+      },
+      "paired": {
+        "both_passed": 0,
+        "native_only": 0,
+        "better_only": 6,
+        "both_failed": 0,
+        "exact_mcnemar_p": 0.03125,
+        "success_delta_pp": 100.0,
+        "action_accuracy_delta_pp": 50.0,
+        "wrong_run_delta_pp": -100.0,
+        "false_success_delta_pp": 0.0,
+        "seconds": {
+          "native_median": null,
+          "better_median": null,
+          "delta_median": null,
+          "reduction_pct_median": null,
+          "relative_pairs": 0
+        },
+        "calls": {
+          "native_median": null,
+          "better_median": null,
+          "delta_median": null,
+          "reduction_pct_median": null,
+          "relative_pairs": 0
+        }
+      }
+    },
+    "swap": {
+      "pairs": 6,
+      "native": {
+        "attempted": 6,
+        "correct": 0,
+        "wrong": 6,
+        "false_success": 0,
+        "calls": 18,
+        "seconds": 12.9762,
+        "passed": 0,
+        "success_rate": 0.0,
+        "action_accuracy": 0.0,
+        "unclassified": 0,
+        "wrong_runs": 6,
+        "wrong_run_rate": 1.0,
+        "false_success_runs": 0,
+        "false_success_rate": 0.0
+      },
+      "better": {
+        "attempted": 0,
+        "correct": 0,
+        "wrong": 0,
+        "false_success": 0,
+        "calls": 6,
+        "seconds": 5.4489,
+        "passed": 6,
+        "success_rate": 1.0,
+        "action_accuracy": null,
+        "unclassified": 0,
+        "wrong_runs": 0,
+        "wrong_run_rate": 0.0,
+        "false_success_runs": 0,
+        "false_success_rate": 0.0
+      },
+      "paired": {
+        "both_passed": 0,
+        "native_only": 0,
+        "better_only": 6,
+        "both_failed": 0,
+        "exact_mcnemar_p": 0.03125,
+        "success_delta_pp": 100.0,
+        "action_accuracy_delta_pp": null,
+        "wrong_run_delta_pp": -100.0,
+        "false_success_delta_pp": 0.0,
+        "seconds": {
+          "native_median": null,
+          "better_median": null,
+          "delta_median": null,
+          "reduction_pct_median": null,
+          "relative_pairs": 0
+        },
+        "calls": {
+          "native_median": null,
+          "better_median": null,
+          "delta_median": null,
+          "reduction_pct_median": null,
+          "relative_pairs": 0
+        }
+      }
+    },
+    "workflow": {
+      "pairs": 6,
+      "native": {
+        "attempted": 42,
+        "correct": 42,
+        "wrong": 0,
+        "false_success": 0,
+        "calls": 90,
+        "seconds": 62.928200000000004,
+        "passed": 6,
+        "success_rate": 1.0,
+        "action_accuracy": 1.0,
+        "unclassified": 0,
+        "wrong_runs": 0,
+        "wrong_run_rate": 0.0,
+        "false_success_runs": 0,
+        "false_success_rate": 0.0
+      },
+      "better": {
+        "attempted": 42,
+        "correct": 42,
+        "wrong": 0,
+        "false_success": 0,
+        "calls": 90,
+        "seconds": 63.946,
+        "passed": 6,
+        "success_rate": 1.0,
+        "action_accuracy": 1.0,
+        "unclassified": 0,
+        "wrong_runs": 0,
+        "wrong_run_rate": 0.0,
+        "false_success_runs": 0,
+        "false_success_rate": 0.0
+      },
+      "paired": {
+        "both_passed": 6,
+        "native_only": 0,
+        "better_only": 0,
+        "both_failed": 0,
+        "exact_mcnemar_p": null,
+        "success_delta_pp": 0.0,
+        "action_accuracy_delta_pp": 0.0,
+        "wrong_run_delta_pp": 0.0,
+        "false_success_delta_pp": 0.0,
+        "seconds": {
+          "native_median": 9.8657,
+          "better_median": 10.0439,
+          "delta_median": 0.1775999999999991,
+          "reduction_pct_median": -1.851246564909734,
+          "relative_pairs": 6
+        },
+        "calls": {
+          "native_median": 15.0,
+          "better_median": 15.0,
+          "delta_median": 0.0,
+          "reduction_pct_median": 0.0,
+          "relative_pairs": 6
+        }
+      }
+    }
+  }
+}

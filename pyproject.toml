@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "better-windows-mcp"
-version = "0.1.0"
+version = "0.2.0"
 description = "更好的 Windows MCP | Verify Windows UI actions against a fresh, scoped observation"
 readme = "README.md"
 requires-python = ">=3.14"

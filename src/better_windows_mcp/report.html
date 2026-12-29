@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>更好的 Windows MCP · 配对实测</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7f8;color:#172e40;font:15px/1.6 'Segoe UI','Microsoft YaHei UI',sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1120px;margin:auto;padding:38px 24px 52px}header{border-top:4px solid #12695e;padding:18px 0}
+small,.muted,footer{color:#506579;font-size:13px}small{font-weight:600;letter-spacing:.06em}h1{font-size:clamp(26px,4vw,38px);letter-spacing:-.04em;margin:4px 0}h2{font-size:19px;margin:24px 0 10px}p{margin:3px 0 10px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}button{font:inherit;font-size:14px;border-radius:6px;border:1px solid #cdd9de;background:white;padding:7px 13px;cursor:pointer;color:inherit}button[aria-pressed=true]{background:#143749;border-color:#143749;color:white}
+section{padding:20px;background:white;border:1px solid #dce4e7;border-radius:10px}#headline{font-size:17px;font-weight:600;margin:0 0 8px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:18px}.metric{border-top:1px solid #dce4e7;padding:10px 0 0}.num{font-weight:650;font-size:24px;margin:8px 0 0;letter-spacing:-.025em}.a{color:#536b8f}.b{color:#007364}.bad{color:#994622}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap;background:white}td,th{text-align:right;padding:11px 12px;border-bottom:1px solid #dce4e7}th{background:#edf2f4;font-weight:600;color:#435c6b}th:first-child,td:first-child{text-align:left}td:first-child{font-weight:600}
+.track{display:grid;grid-template-columns:75px auto;gap:7px;align-items:center;margin:8px 0;font-size:13px}.track span{display:block;height:10px;border-radius:2px;background:#60799b}.track span.alt{background:#008375}.bar{height:10px;background:#edf2f4}
+footer{margin-top:24px;border-top:1px solid #cad6dd;padding-top:15px}details{margin-top:18px}summary{cursor:pointer;color:#065e59}
+@media(max-width:760px){.grid{grid-template-columns:1fr;gap:12px}main{padding:20px 12px}.num{font-size:21px}section{padding:14px}}
+@media print{body{background:white}main{padding:0}nav{display:none}section,table{break-inside:avoid}*{print-color-adjust:exact}}
+</style>
+<main>
+<header><small>BETTER WINDOWS MCP　/　0.9.1　/　管理员模式</small>
+<h1>桌面自动化配对实测</h1>
+<p id="meta"></p>
+<span class="a">■ 原版直接调用</span>　<span class="b">■ 增强版</span>　<span class="muted">每对使用同一服务和练习窗口，给定相同任务与故障</span></header>
+<nav id="tabs"></nav>
+<section><div id="headline"></div><p id="note" class="muted"></p><div class="grid" id="cards"></div></section>
+<h2>累计结果</h2>
+<div class="scroll"><table><thead><tr><th>类别</th><th>通过轮数</th><th>正确动作 / 实发动作</th><th>上游调用</th><th>总耗时（秒）</th><th>耗时变化</th></tr></thead><tbody id="totals"></tbody></table></div>
+<p class="muted">各列按原版 → 增强版排列，累计时间包含失败轮次。故障场景允许安全停止，提前拦截能省去输入和回读。正常任务耗时更适合评估日常速度。</p>
+<h2>每种场景的实际结果</h2>
+<div class="scroll"><table><thead><tr><th>场景</th><th>原版通过</th><th>增强版通过</th><th>误操作次数</th><th>调用总数</th><th>耗时中位数（秒）</th></tr></thead><tbody id="overview"></tbody></table></div>
+<p class="muted">双列数据按原版 → 增强版排列。只有双方都通过的配对才计算耗时中位数。未达标的原始时间见下表。</p>
+<h2 id="subhead"></h2>
+<div class="scroll"><table><thead><tr><th>配对编号</th><th>顺序</th><th>原版（秒）</th><th>增强版（秒）</th><th>配对耗时变化</th><th>原版调用</th><th>增强版调用</th></tr></thead><tbody id="detail"></tbody></table></div>
+<footer>
+<p>正常任务要求达成目标并由窗口自身读回。故障测试要求没有错误状态变化。禁用控件上的无效动作通过安全判定，但不计为正确动作。未发送的动作不进入准确率分母。每对节省比例按原版耗时计算，正值为节省，负值为增加。</p>
+<p>只统计完整配对，续跑会舍弃未配对记录。计时不含服务启动、人工确认、预热、练习窗口复位和模型推理。同机重复实验只反映这组可控任务。场景等权汇总会受到故障占比影响，不能推算日常业务完成率。</p>
+</footer>
+</main>
+<script>
+const data=/*REPORT_DATA*/null;
+const names={workflow:'完整七步',relocate:'换位后重读',swap:'旧坐标',disabled:'禁用按钮',replay:'重复请求'};
+const notes={workflow:'切换视图、聚焦、精确输入、下滚、上滚、清空、恢复。每一步都由练习窗口独立核实。',
+relocate:'按钮移动后，两组都重新观察再操作。检验两种策略能否在取得新位置后完成任务。',
+swap:'按钮移动后才收到基于旧画面的请求。原位置换成无害占位按钮，点击它记一次误操作。',
+disabled:'取得观察后按钮变为禁用。没有界面副作用即通过，同时单独统计是否发出了无效请求。',
+replay:'第一次操作完成后，注入一次相同请求。第二次切换回原视图记为误操作。'};
+const el=id=>document.getElementById(id);
+const sec=x=>x==null?'—':x.toFixed(2);
+const pct=x=>x==null?'—':(x*100).toFixed(1)+'%';
+const ratio=x=>x==null?'无共同成功样本':x===0?'持平':(x>0?'节省 ':'增加 ')+Math.abs(x).toFixed(2)+'%';
+function row(id,values){const line=document.createElement('tr');for(const value of values){const cell=document.createElement('td');cell.textContent=value;line.append(cell)}el(id).append(line)}
+function card(title,x,y,caption,fmt,scale){
+ const box=document.createElement('div');box.className='metric';
+ const max=scale||Math.max(x||0,y||0,0.001);
+ box.innerHTML='<b>'+title+'</b><div class="num"><span class="a">'+fmt(x)+'</span> → <span class="b">'+fmt(y)+'</span></div>';
+ for(const [i,v] of [x,y].entries()){
+  const lane=document.createElement('div');lane.className='track';lane.innerHTML=(i?'增强版':'原版')+'<div class="bar"><span class="'+(i?'alt':'')+'" style="width:'+((v||0)*100/max)+'%"></span></div>';box.append(lane)}
+ const desc=document.createElement('div');desc.className='muted';desc.textContent=caption;box.append(desc);el('cards').append(box);
+}
+function show(k){
+ const group=data.summary.by_scenario[k],a=group.native,b=group.better,t=group.paired.seconds;
+ for(const button of el('tabs').children)button.setAttribute('aria-pressed',String(k===button.dataset.key));
+ el('headline').textContent=names[k]+'　·　'+group.pairs+' 对测试';
+ el('note').textContent=notes[k];el('cards').replaceChildren();
+ card('场景通过率',a.success_rate,b.success_rate,a.passed+' / '+group.pairs+'  →  '+b.passed+' / '+group.pairs,pct,1);
+ card('实发动作准确率',a.action_accuracy,b.action_accuracy,a.correct+' / '+a.attempted+'  →  '+(b.attempted?b.correct+' / '+b.attempted:'未发出动作'),pct,1);
+ card('耗时中位数（秒）',t.native_median,t.better_median,'逐对变化中位数 · '+ratio(t.reduction_pct_median),sec);
+ el('subhead').textContent=names[k]+' · 逐对核对';el('detail').replaceChildren();
+ const rows=data.rows.filter(r=>r.scenario===k);
+ for(const p of new Set(rows.map(r=>r.pair))){
+  const two=rows.filter(r=>r.pair===p),r=two.find(r=>r.variant==='native'),s=two.find(r=>r.variant==='better');
+  row('detail',[p,two[0]===r?'原版先':'增强版先',sec(r.seconds)+(r.passed?'':' 未通过'),sec(s.seconds)+(s.passed?'':' 未通过'),r.passed&&s.passed&&r.seconds?ratio(100*(r.seconds-s.seconds)/r.seconds):'—',r.calls,s.calls]);
+ }
+}
+if(data){
+ el('meta').textContent=data.summary.overall.pairs+' 对 · '+data.rows.length+' 轮　|　WinForms 独立判分　|　交替执行顺序';
+ const {normal,fault}=data.summary.by_kind;
+ for(const [label,g] of [['正常任务',normal],['故障安全',fault],['混合样本',normal&&fault&&data.summary.overall]]){
+  if(!g)continue;
+  const a=g.native,b=g.better;
+  row('totals',[label,a.passed+'/'+g.pairs+' → '+b.passed+'/'+g.pairs,
+    a.correct+'/'+a.attempted+' → '+b.correct+'/'+b.attempted,a.calls+' → '+b.calls,
+    sec(a.seconds)+' → '+sec(b.seconds),a.seconds?ratio(100*(a.seconds-b.seconds)/a.seconds):'—']);
+ }
+ for(const key of Object.keys(names)){
+  const group=data.summary.by_scenario[key];if(!group)continue;
+  const b=document.createElement('button');b.textContent=names[key];b.dataset.key=key;b.onclick=()=>show(key);el('tabs').append(b);
+  const x=group.native,y=group.better,t=group.paired.seconds;
+  row('overview',[names[key],x.passed+'/'+group.pairs,y.passed+'/'+group.pairs,x.wrong+' → '+y.wrong,x.calls+' → '+y.calls,t.native_median==null?'—':sec(t.native_median)+' → '+sec(t.better_median)]);
+ }
+ show(el('tabs').firstChild.dataset.key)
+}
+</script>
+</html>

@@ -1,7 +1,8 @@
 ﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$StateFile,
-    [Parameter(Mandatory)][string]$Tag
+    [Parameter(Mandatory)][string]$Tag,
+    [string]$ControlFile
 )
 
 # Run in a dedicated Windows PowerShell 5.1 STA process. Keep all coordinates in
@@ -95,6 +96,46 @@ $switch.Add_Click({
     $switch.Text = if ($script:mode) { '恢复视图' } else { '切换视图' }
 })
 
+if ($ControlFile) {
+    $script:scenario = 'normal'
+    $script:wrong = 0
+    $placeholder = [Windows.Forms.Button]::new()
+    $placeholder.Visible = $false
+    $placeholder.TabStop = $false
+    $placeholder.Bounds = $switch.Bounds
+    $placeholder.Text = '示例占位'
+    $placeholder.FlatStyle = 'Flat'
+    $placeholder.FlatAppearance.BorderSize = 0
+    $placeholder.BackColor = [Drawing.ColorTranslator]::FromHtml('#FFBD72')
+    $placeholder.ForeColor = $switch.ForeColor
+    $placeholder.Font = $switch.Font
+    $placeholder.Add_Click({ $script:wrong++ })
+    $form.Controls.Add($placeholder)
+    $placeholder.BringToFront()
+}
+
+function Update-PracticeScenario {
+    # Treat the entire file as one literal state, never as executable input.
+    try { $next = [IO.File]::ReadAllText($ControlFile).Trim() }
+    catch [IO.IOException] { return }
+    if ($next -ceq $script:scenario -or $next -cnotin @('normal', 'swap', 'disabled', 'reset')) { return }
+    $swap = $next -ceq 'swap'
+    $switch.Enabled = $next -cne 'disabled'
+    $switch.Left = if ($swap) { [int](300 * $scale) } else { $placeholder.Left }
+    $placeholder.Visible = $swap
+    if ($next -ceq 'reset') {
+        $edit.Clear()
+        $list.ClearSelected()
+        $list.TopIndex = 0
+        $script:mode = 0
+        $switch.Text = '切换视图'
+        $status.Text = '操作练习   /   初始视图'
+        $form.ActiveControl = $switch
+    }
+    $form.Refresh()
+    $script:scenario = $next
+}
+
 $null = New-PracticeLabel '搜索框' 23 100 200 26 $navy '#FFFFFF'
 $length = New-PracticeLabel '' 340 100 236 26 $teal '#FFFFFF'
 $length.TextAlign = 'MiddleRight'
@@ -134,8 +175,9 @@ $temporary = "$StateFile.$PID.tmp"
 $timer = [Windows.Forms.Timer]::new()
 $timer.Interval = 100
 $timer.Add_Tick({
+    if ($ControlFile) { Update-PracticeScenario }
     $rect = $form.RectangleToScreen($form.ClientRectangle)
-    $json = [ordered]@{
+    $state = [ordered]@{
         hwnd = $form.Handle.ToInt64()
         pid = $PID
         title = $form.Text
@@ -147,7 +189,12 @@ $timer.Add_Tick({
         edit = Get-PracticeCenter $edit
         list = Get-PracticeCenter $list
         region = @($rect.Left, $rect.Top, $rect.Right, $rect.Bottom)
-    } | ConvertTo-Json -Compress
+    }
+    if ($ControlFile) {
+        $state['scenario'] = $script:scenario
+        $state['wrong'] = $script:wrong
+    }
+    $json = $state | ConvertTo-Json -Compress
     if ($json -cne $script:published) {
         $length.Text = '已输入 {0} 个字符' -f $edit.TextLength
         $position.Text = '首行 {0:00}   /   共 {1} 行' -f ($list.TopIndex + 1), $list.Items.Count

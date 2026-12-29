@@ -12,7 +12,7 @@ import httpx2
 import jsonschema
 from PIL import Image
 
-from .session import Blocked, Session, discover, integrity
+from .session import MANAGED, Blocked, Session, discover, integrity, read_metadata
 
 REQUIRED = {"Snapshot", "Screenshot", "Click", "Type", "Scroll", "ControlStatus"}
 
@@ -49,6 +49,7 @@ class Snapshot:
     tree: str
     image: bytes | None
     size: tuple[int, int] | None
+    complete: bool = True
 
 
 def decode_tree(text):
@@ -65,8 +66,13 @@ def decode_tree(text):
 def scoped_tree(tree, title):
     # A region filter is geometric. An occluded window can still be in the tree.
     lines = tree.split("\n\n", 1)[0].splitlines()
-    groups = [i for i, s in enumerate(lines) if re.match(r"^    [├└]── ", s)]
-    matching = [i for i in groups if lines[i][8:] == f'window "{title}"']
+    # 0.9.1 dedents the entire tree. Older layouts have four leading spaces.
+    # Infer indentation once at the root so nested windows cannot be misclassified.
+    if len(lines) < 2 or lines[0] != "desktop":
+        return ""
+    indent = "    " if lines[1].startswith("    ") else ""
+    groups = [i for i, s in enumerate(lines) if s.startswith((indent + "├── ", indent + "└── "))]
+    matching = [i for i in groups if lines[i][len(indent) + 4 :] == f'window "{title}"']
     if len(matching) > 1:
         raise Blocked("区域内存在多个同名窗口，不能确定控件归属。")
     if not matching:
@@ -81,10 +87,16 @@ class Bridge:
         self.session = session
         self.client = client
         self.schemas = {tool.name: tool.input_schema for tool in tools}
+        self.validators = {}
         self.checks = checks
 
     async def call(self, name: str, **args):
-        validate(self.schemas, name, args)
+        if name not in self.validators:
+            validate(self.schemas, name, args)
+            schema = self.schemas[name]
+            self.validators[name] = jsonschema.validators.validator_for(schema)(schema)
+        elif not self.validators[name].is_valid(args):
+            raise Blocked(f"{name} 参数与实时工具定义不符。")
         try:
             result = await self.client.call_tool(name, args, raise_on_error=False)
         except Exception:
@@ -100,17 +112,19 @@ class Bridge:
         return result.content
 
     async def snapshot(self, region, vision=False):
+        # Supplying a region makes Windows-MCP also visit background windows
+        # intersecting it. Request a rectangle only when pixels are needed.
         blocks = await self.call(
             "Snapshot",
-            region=list(region),
             use_ui_tree=True,
-            use_vision=vision,
+            use_vision=False,
             use_annotation=False,
         )
         text = "\n".join(getattr(b, "text", "") for b in blocks)
         tree = decode_tree(text)
         data, size = None, None
         if vision:
+            blocks = await self.call("Screenshot", region=list(region), use_annotation=False)
             part = next((b for b in blocks if b.type == "image"), None)
             if part is None:
                 raise Blocked("未收到截图。")
@@ -118,13 +132,21 @@ class Bridge:
             with Image.open(io.BytesIO(data)) as im:
                 size = im.size
                 im.verify()
-        return Snapshot(tree.strip(), data, size)
+        complete = not re.search(r"(?m)^\.\.\. \[(truncated|incomplete):", tree)
+        return Snapshot(tree.strip(), data, size, complete)
 
     async def release(self):
         await self.call("ControlStatus", release=True)
 
     def info(self):
+        runtime = {}
+        if self.session.path == MANAGED:
+            record = read_metadata(MANAGED)
+            if record["pid"] != self.session.pid or record["created"] != self.session.created:
+                raise Blocked("服务实例已经切换。")
+            runtime = {k: record.get(k) for k in ("server_packages", "server_python")}
         return {
+            **runtime,
             "endpoint": self.session.endpoint,
             "listener_pid": self.session.pid,
             "input_integrity": integrity(self.session.pid),

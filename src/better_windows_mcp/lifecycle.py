@@ -16,16 +16,22 @@ def launch(admin: bool, all_tools: bool):
     if all_tools:
         args.append("--all-tools")
     if admin:
+        import pywintypes
         from win32com.shell import shell, shellcon
 
-        return shell.ShellExecuteEx(
-            fMask=shellcon.SEE_MASK_NOCLOSEPROCESS,
-            lpVerb="runas",
-            lpFile=sys.executable,
-            lpParameters=subprocess.list2cmdline(args),
-            lpDirectory=os.environ["SystemRoot"],
-            nShow=0,
-        )["hProcess"]
+        try:
+            return shell.ShellExecuteEx(
+                fMask=shellcon.SEE_MASK_NOCLOSEPROCESS,
+                lpVerb="runas",
+                lpFile=sys.executable,
+                lpParameters=subprocess.list2cmdline(args),
+                lpDirectory=os.environ["SystemRoot"],
+                nShow=0,
+            )["hProcess"]
+        except pywintypes.error as exc:
+            if exc.winerror == 1223:
+                raise Blocked("UAC 未获确认或已取消，没有启动管理员实例。") from None
+            raise Blocked(f"管理员启动失败，Windows 错误码 {exc.winerror}。") from None
     if (session.integrity(os.getpid()) or 0) >= 12288:
         raise Blocked("当前终端已提权，请改用普通终端或明确指定 --admin。")
     return subprocess.Popen(
@@ -38,8 +44,8 @@ def launch(admin: bool, all_tools: bool):
     )
 
 
-async def start(admin=False, all_tools=False):
-    existing = session.discover()
+async def start(admin=False, all_tools=False, managed_only=False):
+    existing = session.discover(managed_only=managed_only)
     if existing:
         async with connect(existing) as bridge:
             info = bridge.info()
@@ -59,7 +65,10 @@ async def start(admin=False, all_tools=False):
                 worker = None
             if worker:
                 async with connect(worker) as bridge:
-                    return {"reused": False, **bridge.info()}
+                    info = bridge.info()
+                    if admin and (info["input_integrity"] or 0) < 12288:
+                        raise Blocked("监听进程未通过高完整性校验，请先用 stop 停止。")
+                    return {"reused": False, **info}
         if admin:
             import win32event
 

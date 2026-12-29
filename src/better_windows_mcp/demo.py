@@ -21,7 +21,7 @@ async def exercise(bridge, output: Path | None):
         output.mkdir(parents=True, exist_ok=False)
     report = {"steps": [], "business_completed": None}
     started = time.monotonic()
-    async with Lab() as lab:
+    async with Lab(bridge=bridge) as lab:
         guard = Guard(bridge, lab.proc.pid)
         original = lab.initial
         sample = "检查2048"
@@ -73,6 +73,7 @@ async def exercise(bridge, output: Path | None):
                 {
                     "step": name,
                     "call": result["tool"],
+                    "preflight": result["preflight"],
                     "target": "uia" if ref is not None else "pixel",
                     "ui_expectation": result["ui_expectation"],
                     "oracle_match": True,

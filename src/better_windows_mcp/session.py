@@ -5,7 +5,9 @@ import json
 import os
 import re
 import secrets
+import sys
 from dataclasses import dataclass, field
+from importlib import metadata
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -140,8 +142,8 @@ def load(path: Path) -> Session:
     return session
 
 
-def discover() -> Session | None:
-    for path in (MANAGED, LEGACY):
+def discover(managed_only=False) -> Session | None:
+    for path in (MANAGED,) if managed_only else (MANAGED, LEGACY):
         if path.exists():
             meta = read_metadata(path)
             if not psutil.pid_exists(meta["pid"]):
@@ -156,6 +158,8 @@ def publish(port: int, token: str) -> str:
     proc = psutil.Process()
     protected = win32crypt.CryptProtectData(token.encode("ascii"), None, None, None, None, 1)
     state = {
+        "server_packages": {k: metadata.version(k) for k in ("windows-mcp", "fastmcp", "mcp")},
+        "server_python": sys.version.split()[0],
         "run_id": run_id,
         "pid": os.getpid(),
         "created": proc.create_time(),
