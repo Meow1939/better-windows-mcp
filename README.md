@@ -1,12 +1,18 @@
-# 更好的 Windows MCP
+# Better Windows MCP · Windows 桌面操作核验
 
-**让智能体在操作 Windows 桌面之后，能说明界面到底发生了什么。**
+**智能体刚要点击，按钮换了位置。它会停下来，还是点到另一个按钮？**
 
-[快速开始](#快速开始) · [接入智能体](#接入智能体) · [中文任务提示词](docs/task-template.md) · [管理员对照实测](docs/performance.md) · [技术研究](docs/research.md) · [安全边界](SECURITY.md)
+**[在线查看 80 轮实测](https://meow1939.github.io/better-windows-mcp/)** · [English guide](docs/en.md) · [快速开始](#快速开始) · [接入智能体](#接入智能体) · [安全边界](SECURITY.md) · [MIT](LICENSE)
+
+Verify Windows desktop actions for MCP agents. Recheck the foreground window before each click, reject stale requests and read back the result. [See the recorded demo](docs/en.md#see-a-run-without-installing-anything).
 
 本项目在 [CursorTouch/Windows-MCP](https://github.com/CursorTouch/Windows-MCP) 上增加一个面向单个前台窗口的 MCP 服务。适合 Windows 客户端的可恢复操作、表单检查和回归测试。支持 Windows 10/11 x64、CPython 3.14，仍处于实验阶段。
 
-一个典型问题是，模型看见了“已知晓”，上游也返回了“已点击”，于是把工单记成已结案。这里将三个结果分开返回。工具调用是否返回、界面上是否出现指定变化、业务是否完成，各自需要证据。最后一项默认保留为 `null`。
+每次观察都会得到一次性的 `revision`。操作前重新核对窗口、控件与落点，操作后回读界面。即使一次点击让“已知晓”消失，工单是否结案仍要查业务记录，`business_completed` 默认保留为 `null`。
+
+**不用安装就能看结果。** 打开[交互报告](https://meow1939.github.io/better-windows-mcp/)，选择「旧坐标」或「重复请求」，逐对查看按钮移位和请求重放的结果。在同一台电脑的 WinForms 练习窗口里，24 对注入故障的测试中，直接调用出现 16 次误操作，保护层为 0 次。[测试条件与局限](docs/performance.md)
+
+## 一次真实的练习窗口演示
 
 | 操作前 | 输入并下滚一格 | 清空并恢复 |
 |:---:|:---:|:---:|
@@ -43,11 +49,15 @@
 git clone https://github.com/Meow1939/better-windows-mcp.git
 Set-Location better-windows-mcp
 uv sync --locked --python 3.14
-.\.venv\Scripts\better-windows-mcp.exe start
+.\.venv\Scripts\better-windows-mcp.exe start --managed-only
 .\.venv\Scripts\better-windows-mcp.exe doctor
 ```
 
-`start` 会检查受支持的本机会话，验证真实监听进程、匿名拒绝、工具清单和只读调用。若没有匹配的会话，才启动本机服务。看见 `reused: true` 代表复用了已存在的实例，实际权限和工具可能比默认范围更大，请先检查 `doctor`。
+`--managed-only` 会跳过外部服务，仍可能复用已有的托管实例。先查看 `doctor`，普通权限示例应有 `connected: true`、`managed: true`、`input_integrity: 8192` 和 `missing: []`。如果复用了其他权限的服务，请先核对权限和工具清单。只想检查连接时可运行下面的[只读示例](examples/inspect_server.py)，它不会移动鼠标或输入文字。
+
+```powershell
+& .\.venv\Scripts\python.exe .\examples\inspect_server.py
+```
 
 **先在练习窗口验证。** 这一步会实际移动鼠标和输入键盘。请留出约一分钟，保持桌面可见。若上游请求桌面控制，请按本机提示处理。测试不接触真实工单，不发送消息。
 
@@ -148,4 +158,8 @@ uv build --wheel
 
 [0.3.0 读树与速度对照](docs/performance.md)、[0.2.0 对照](docs/benchmark.md)和[0.1.0 早期验证](docs/validation.md)分别说明了真实操作、模拟故障和未覆盖环境。[Windows CI 模板](examples/windows.yml)可用于基础和 OCR 两种依赖组合。提交问题时请给出可复现的最小步骤、版本和脱敏结果，删去凭据、账号、业务原文与桌面截图中的无关内容。
 
-本项目独立开发，依赖上游 Windows-MCP 的工具和桌面控制机制，与上游团队没有隶属关系。
+如果这组实测对你选择 Windows 自动化工具有帮助，欢迎点 **Star** 收藏。想验证某个应用时，请在 [Issues](https://github.com/Meow1939/better-windows-mcp/issues) 提供应用版本、缩放比例和能在空白文档中重复的步骤。
+
+[中文任务提示词](docs/task-template.md) · [技术研究](docs/research.md) · [Windows 自动检查](https://github.com/Meow1939/better-windows-mcp/actions/workflows/windows.yml)
+
+本项目独立开发，依赖上游 Windows-MCP 的工具和桌面控制机制，与上游团队没有隶属关系。项目自有代码采用 [MIT 许可证](LICENSE)，第三方依赖沿用各自的许可证。

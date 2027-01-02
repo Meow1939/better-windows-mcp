@@ -1,0 +1,57 @@
+name: Publish the benchmark report
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the public page
+        run: |
+          mkdir _site
+          python - <<'PY'
+          from pathlib import Path
+          source = Path("docs/benchmarks/0.3.0-admin/report.html").read_text(encoding="utf-8")
+          # Add navigation to the web copy only. Leave the archived report intact.
+          assert source.count("<header>") == 1
+          nav = """<nav aria-label="项目链接">
+          <a href="https://github.com/Meow1939/better-windows-mcp">Better Windows MCP v0.3.0 · GitHub</a>
+          <a href="https://github.com/Meow1939/better-windows-mcp/blob/main/docs/en.md">English guide</a>
+          <a href="https://github.com/Meow1939/better-windows-mcp/blob/main/docs/performance.md">判分规则与原始数据</a>
+          </nav>"""
+          style = "nav a{color:#065e59;margin-right:14px;text-underline-offset:4px}"
+          web = source.replace("<header>", nav + "<header>").replace("</style>", style + "</style>")
+          Path("_site/index.html").write_text(web, encoding="utf-8")
+          PY
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: _site
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Deploy to GitHub Pages
+        id: publish
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

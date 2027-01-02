@@ -7,6 +7,8 @@ name = "better-windows-mcp"
 version = "0.4.0"
 description = "更好的 Windows MCP | Verify Windows UI actions against a fresh, scoped observation"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.14"
 classifiers = ["Operating System :: Microsoft :: Windows", "Development Status :: 3 - Alpha"]
 dependencies = [
@@ -23,6 +25,11 @@ dependencies = [
 
 [project.scripts]
 better-windows-mcp = "better_windows_mcp.__main__:main"
+
+[project.urls]
+Repository = "https://github.com/Meow1939/better-windows-mcp"
+Issues = "https://github.com/Meow1939/better-windows-mcp/issues"
+Benchmarks = "https://meow1939.github.io/better-windows-mcp/"
 
 [project.optional-dependencies]
 ocr = [
